@@ -1,0 +1,652 @@
+{
+ "edits": [
+  {
+   "id": "c00",
+   "request": "Make the sidewalk on the left beige brick",
+   "images": {
+    "ref": "c00_ref.jpg",
+    "A": "c00_A.jpg",
+    "B": "c00_B.jpg",
+    "C": "c00_C.jpg",
+    "D": "c00_D.jpg"
+   },
+   "mask": "b00.png"
+  },
+  {
+   "id": "c01",
+   "request": "Replace the wall on the left with gray plaster",
+   "images": {
+    "ref": "c01_ref.jpg",
+    "A": "c01_A.jpg",
+    "B": "c01_B.jpg",
+    "C": "c01_C.jpg",
+    "D": "c01_D.jpg"
+   },
+   "mask": "b01.png"
+  },
+  {
+   "id": "c02",
+   "request": "I want the wall on the left to be gray concrete",
+   "images": {
+    "ref": "c02_ref.jpg",
+    "A": "c02_A.jpg",
+    "B": "c02_B.jpg",
+    "C": "c02_C.jpg",
+    "D": "c02_D.jpg"
+   },
+   "mask": "b02.png"
+  },
+  {
+   "id": "c03",
+   "request": "Replace the sidewalk on the left with green brick",
+   "images": {
+    "ref": "c03_ref.jpg",
+    "A": "c03_A.jpg",
+    "B": "c03_B.jpg",
+    "C": "c03_C.jpg",
+    "D": "c03_D.jpg"
+   },
+   "mask": "b03.png"
+  },
+  {
+   "id": "c04",
+   "request": "Make the sidewalk on the right blue brick",
+   "images": {
+    "ref": "c04_ref.jpg",
+    "A": "c04_A.jpg",
+    "B": "c04_B.jpg",
+    "C": "c04_C.jpg",
+    "D": "c04_D.jpg"
+   },
+   "mask": "b04.png"
+  },
+  {
+   "id": "c05",
+   "request": "Change the road to blue stone",
+   "images": {
+    "ref": "c05_ref.jpg",
+    "A": "c05_A.jpg",
+    "B": "c05_B.jpg",
+    "C": "c05_C.jpg",
+    "D": "c05_D.jpg"
+   },
+   "mask": "b05.png"
+  },
+  {
+   "id": "c06",
+   "request": "Replace the road with black concrete",
+   "images": {
+    "ref": "c06_ref.jpg",
+    "A": "c06_A.jpg",
+    "B": "c06_B.jpg",
+    "C": "c06_C.jpg",
+    "D": "c06_D.jpg"
+   },
+   "mask": "b06.png"
+  },
+  {
+   "id": "c07",
+   "request": "Make the wall on the right brown plaster",
+   "images": {
+    "ref": "c07_ref.jpg",
+    "A": "c07_A.jpg",
+    "B": "c07_B.jpg",
+    "C": "c07_C.jpg",
+    "D": "c07_D.jpg"
+   },
+   "mask": "b07.png"
+  },
+  {
+   "id": "c08",
+   "request": "I want the sidewalk to be beige concrete",
+   "images": {
+    "ref": "c08_ref.jpg",
+    "A": "c08_A.jpg",
+    "B": "c08_B.jpg",
+    "C": "c08_C.jpg",
+    "D": "c08_D.jpg"
+   },
+   "mask": "b08.png"
+  },
+  {
+   "id": "c09",
+   "request": "Change the first wall from the left to yellow stone",
+   "images": {
+    "ref": "c09_ref.jpg",
+    "A": "c09_A.jpg",
+    "B": "c09_B.jpg",
+    "C": "c09_C.jpg",
+    "D": "c09_D.jpg"
+   },
+   "mask": "b09.png"
+  },
+  {
+   "id": "c10",
+   "request": "I want the door to be blue glass",
+   "images": {
+    "ref": "c10_ref.jpg",
+    "A": "c10_A.jpg",
+    "B": "c10_B.jpg",
+    "C": "c10_C.jpg",
+    "D": "c10_D.jpg"
+   },
+   "mask": "b10.png"
+  },
+  {
+   "id": "c11",
+   "request": "Change the sidewalk on the left to beige concrete",
+   "images": {
+    "ref": "c11_ref.jpg",
+    "A": "c11_A.jpg",
+    "B": "c11_B.jpg",
+    "C": "c11_C.jpg",
+    "D": "c11_D.jpg"
+   },
+   "mask": "b11.png"
+  },
+  {
+   "id": "c12",
+   "request": "Make the road black brick",
+   "images": {
+    "ref": "c12_ref.jpg",
+    "A": "c12_A.jpg",
+    "B": "c12_B.jpg",
+    "C": "c12_C.jpg",
+    "D": "c12_D.jpg"
+   },
+   "mask": "b12.png"
+  },
+  {
+   "id": "c13",
+   "request": "Make the roof green metal",
+   "images": {
+    "ref": "c13_ref.jpg",
+    "A": "c13_A.jpg",
+    "B": "c13_B.jpg",
+    "C": "c13_C.jpg",
+    "D": "c13_D.jpg"
+   },
+   "mask": "b13.png"
+  },
+  {
+   "id": "c14",
+   "request": "Replace the largest wall with red metal",
+   "images": {
+    "ref": "c14_ref.jpg",
+    "A": "c14_A.jpg",
+    "B": "c14_B.jpg",
+    "C": "c14_C.jpg",
+    "D": "c14_D.jpg"
+   },
+   "mask": "b14.png"
+  },
+  {
+   "id": "c15",
+   "request": "Make the sidewalk on the left gray asphalt",
+   "images": {
+    "ref": "c15_ref.jpg",
+    "A": "c15_A.jpg",
+    "B": "c15_B.jpg",
+    "C": "c15_C.jpg",
+    "D": "c15_D.jpg"
+   },
+   "mask": "b15.png"
+  },
+  {
+   "id": "c16",
+   "request": "Change the road on the right to yellow brick",
+   "images": {
+    "ref": "c16_ref.jpg",
+    "A": "c16_A.jpg",
+    "B": "c16_B.jpg",
+    "C": "c16_C.jpg",
+    "D": "c16_D.jpg"
+   },
+   "mask": "b16.png"
+  },
+  {
+   "id": "c17",
+   "request": "Replace the wall in the center with green painted surface",
+   "images": {
+    "ref": "c17_ref.jpg",
+    "A": "c17_A.jpg",
+    "B": "c17_B.jpg",
+    "C": "c17_C.jpg",
+    "D": "c17_D.jpg"
+   },
+   "mask": "b17.png"
+  },
+  {
+   "id": "c18",
+   "request": "Replace the sidewalk in the center with red concrete",
+   "images": {
+    "ref": "c18_ref.jpg",
+    "A": "c18_A.jpg",
+    "B": "c18_B.jpg",
+    "C": "c18_C.jpg",
+    "D": "c18_D.jpg"
+   },
+   "mask": "b18.png"
+  },
+  {
+   "id": "c19",
+   "request": "Make the road red brick",
+   "images": {
+    "ref": "c19_ref.jpg",
+    "A": "c19_A.jpg",
+    "B": "c19_B.jpg",
+    "C": "c19_C.jpg",
+    "D": "c19_D.jpg"
+   },
+   "mask": "b19.png"
+  },
+  {
+   "id": "c20",
+   "request": "Change the roof in the center to gray slate",
+   "images": {
+    "ref": "c20_ref.jpg",
+    "A": "c20_A.jpg",
+    "B": "c20_B.jpg",
+    "C": "c20_C.jpg",
+    "D": "c20_D.jpg"
+   },
+   "mask": "b20.png"
+  },
+  {
+   "id": "c21",
+   "request": "Make the road brown stone",
+   "images": {
+    "ref": "c21_ref.jpg",
+    "A": "c21_A.jpg",
+    "B": "c21_B.jpg",
+    "C": "c21_C.jpg",
+    "D": "c21_D.jpg"
+   },
+   "mask": "b21.png"
+  },
+  {
+   "id": "c22",
+   "request": "Change the wall on the left to black stone",
+   "images": {
+    "ref": "c22_ref.jpg",
+    "A": "c22_A.jpg",
+    "B": "c22_B.jpg",
+    "C": "c22_C.jpg",
+    "D": "c22_D.jpg"
+   },
+   "mask": "b22.png"
+  },
+  {
+   "id": "c23",
+   "request": "Change the sidewalk to green brick",
+   "images": {
+    "ref": "c23_ref.jpg",
+    "A": "c23_A.jpg",
+    "B": "c23_B.jpg",
+    "C": "c23_C.jpg",
+    "D": "c23_D.jpg"
+   },
+   "mask": "b23.png"
+  },
+  {
+   "id": "c24",
+   "request": "I want the sidewalk on the right to be green brick",
+   "images": {
+    "ref": "c24_ref.jpg",
+    "A": "c24_A.jpg",
+    "B": "c24_B.jpg",
+    "C": "c24_C.jpg",
+    "D": "c24_D.jpg"
+   },
+   "mask": "b24.png"
+  },
+  {
+   "id": "c25",
+   "request": "I want the sidewalk on the left to be brown concrete",
+   "images": {
+    "ref": "c25_ref.jpg",
+    "A": "c25_A.jpg",
+    "B": "c25_B.jpg",
+    "C": "c25_C.jpg",
+    "D": "c25_D.jpg"
+   },
+   "mask": "b25.png"
+  },
+  {
+   "id": "c26",
+   "request": "Change the sidewalk to white stone",
+   "images": {
+    "ref": "c26_ref.jpg",
+    "A": "c26_A.jpg",
+    "B": "c26_B.jpg",
+    "C": "c26_C.jpg",
+    "D": "c26_D.jpg"
+   },
+   "mask": "b26.png"
+  },
+  {
+   "id": "c27",
+   "request": "Change the road to beige brick",
+   "images": {
+    "ref": "c27_ref.jpg",
+    "A": "c27_A.jpg",
+    "B": "c27_B.jpg",
+    "C": "c27_C.jpg",
+    "D": "c27_D.jpg"
+   },
+   "mask": "b27.png"
+  },
+  {
+   "id": "c28",
+   "request": "Make the sidewalk beige brick",
+   "images": {
+    "ref": "c28_ref.jpg",
+    "A": "c28_A.jpg",
+    "B": "c28_B.jpg",
+    "C": "c28_C.jpg",
+    "D": "c28_D.jpg"
+   },
+   "mask": "b28.png"
+  },
+  {
+   "id": "c29",
+   "request": "Replace the road with white brick",
+   "images": {
+    "ref": "c29_ref.jpg",
+    "A": "c29_A.jpg",
+    "B": "c29_B.jpg",
+    "C": "c29_C.jpg",
+    "D": "c29_D.jpg"
+   },
+   "mask": "b29.png"
+  },
+  {
+   "id": "c30",
+   "request": "I want the road to be white concrete",
+   "images": {
+    "ref": "c30_ref.jpg",
+    "A": "c30_A.jpg",
+    "B": "c30_B.jpg",
+    "C": "c30_C.jpg",
+    "D": "c30_D.jpg"
+   },
+   "mask": "b30.png"
+  },
+  {
+   "id": "c31",
+   "request": "Make the wall on the right brown stone",
+   "images": {
+    "ref": "c31_ref.jpg",
+    "A": "c31_A.jpg",
+    "B": "c31_B.jpg",
+    "C": "c31_C.jpg",
+    "D": "c31_D.jpg"
+   },
+   "mask": "b31.png"
+  },
+  {
+   "id": "c32",
+   "request": "I want the wall in the center to be red brick",
+   "images": {
+    "ref": "c32_ref.jpg",
+    "A": "c32_A.jpg",
+    "B": "c32_B.jpg",
+    "C": "c32_C.jpg",
+    "D": "c32_D.jpg"
+   },
+   "mask": "b32.png"
+  },
+  {
+   "id": "c33",
+   "request": "Replace the wall in the center with brown plaster",
+   "images": {
+    "ref": "c33_ref.jpg",
+    "A": "c33_A.jpg",
+    "B": "c33_B.jpg",
+    "C": "c33_C.jpg",
+    "D": "c33_D.jpg"
+   },
+   "mask": "b33.png"
+  },
+  {
+   "id": "c34",
+   "request": "I want the wall on the left to be blue concrete",
+   "images": {
+    "ref": "c34_ref.jpg",
+    "A": "c34_A.jpg",
+    "B": "c34_B.jpg",
+    "C": "c34_C.jpg",
+    "D": "c34_D.jpg"
+   },
+   "mask": "b34.png"
+  },
+  {
+   "id": "c35",
+   "request": "Replace the wall on the right with white metal",
+   "images": {
+    "ref": "c35_ref.jpg",
+    "A": "c35_A.jpg",
+    "B": "c35_B.jpg",
+    "C": "c35_C.jpg",
+    "D": "c35_D.jpg"
+   },
+   "mask": "b35.png"
+  },
+  {
+   "id": "c36",
+   "request": "Change the wall in the center to blue wood",
+   "images": {
+    "ref": "c36_ref.jpg",
+    "A": "c36_A.jpg",
+    "B": "c36_B.jpg",
+    "C": "c36_C.jpg",
+    "D": "c36_D.jpg"
+   },
+   "mask": "b36.png"
+  },
+  {
+   "id": "c37",
+   "request": "Replace the road with gray asphalt",
+   "images": {
+    "ref": "c37_ref.jpg",
+    "A": "c37_A.jpg",
+    "B": "c37_B.jpg",
+    "C": "c37_C.jpg",
+    "D": "c37_D.jpg"
+   },
+   "mask": "b37.png"
+  },
+  {
+   "id": "c38",
+   "request": "Replace the road with red concrete",
+   "images": {
+    "ref": "c38_ref.jpg",
+    "A": "c38_A.jpg",
+    "B": "c38_B.jpg",
+    "C": "c38_C.jpg",
+    "D": "c38_D.jpg"
+   },
+   "mask": "b38.png"
+  },
+  {
+   "id": "c39",
+   "request": "I want the wall to be blue painted surface",
+   "images": {
+    "ref": "c39_ref.jpg",
+    "A": "c39_A.jpg",
+    "B": "c39_B.jpg",
+    "C": "c39_C.jpg",
+    "D": "c39_D.jpg"
+   },
+   "mask": "b39.png"
+  },
+  {
+   "id": "c40",
+   "request": "Change the wall on the right to yellow wood",
+   "images": {
+    "ref": "c40_ref.jpg",
+    "A": "c40_A.jpg",
+    "B": "c40_B.jpg",
+    "C": "c40_C.jpg",
+    "D": "c40_D.jpg"
+   },
+   "mask": "b40.png"
+  },
+  {
+   "id": "c41",
+   "request": "Replace the road with gray brick",
+   "images": {
+    "ref": "c41_ref.jpg",
+    "A": "c41_A.jpg",
+    "B": "c41_B.jpg",
+    "C": "c41_C.jpg",
+    "D": "c41_D.jpg"
+   },
+   "mask": "b41.png"
+  },
+  {
+   "id": "c42",
+   "request": "Make the wall on the right brown plaster",
+   "images": {
+    "ref": "c42_ref.jpg",
+    "A": "c42_A.jpg",
+    "B": "c42_B.jpg",
+    "C": "c42_C.jpg",
+    "D": "c42_D.jpg"
+   },
+   "mask": "b42.png"
+  },
+  {
+   "id": "c43",
+   "request": "Make the road white stone",
+   "images": {
+    "ref": "c43_ref.jpg",
+    "A": "c43_A.jpg",
+    "B": "c43_B.jpg",
+    "C": "c43_C.jpg",
+    "D": "c43_D.jpg"
+   },
+   "mask": "b43.png"
+  },
+  {
+   "id": "c44",
+   "request": "Make the road black stone",
+   "images": {
+    "ref": "c44_ref.jpg",
+    "A": "c44_A.jpg",
+    "B": "c44_B.jpg",
+    "C": "c44_C.jpg",
+    "D": "c44_D.jpg"
+   },
+   "mask": "b44.png"
+  },
+  {
+   "id": "c45",
+   "request": "Replace the road with red stone",
+   "images": {
+    "ref": "c45_ref.jpg",
+    "A": "c45_A.jpg",
+    "B": "c45_B.jpg",
+    "C": "c45_C.jpg",
+    "D": "c45_D.jpg"
+   },
+   "mask": "b45.png"
+  },
+  {
+   "id": "c46",
+   "request": "Change the road to yellow concrete",
+   "images": {
+    "ref": "c46_ref.jpg",
+    "A": "c46_A.jpg",
+    "B": "c46_B.jpg",
+    "C": "c46_C.jpg",
+    "D": "c46_D.jpg"
+   },
+   "mask": "b46.png"
+  },
+  {
+   "id": "c47",
+   "request": "I want the road to be black concrete",
+   "images": {
+    "ref": "c47_ref.jpg",
+    "A": "c47_A.jpg",
+    "B": "c47_B.jpg",
+    "C": "c47_C.jpg",
+    "D": "c47_D.jpg"
+   },
+   "mask": "b47.png"
+  },
+  {
+   "id": "c48",
+   "request": "Make the sidewalk black concrete",
+   "images": {
+    "ref": "c48_ref.jpg",
+    "A": "c48_A.jpg",
+    "B": "c48_B.jpg",
+    "C": "c48_C.jpg",
+    "D": "c48_D.jpg"
+   },
+   "mask": "b48.png"
+  },
+  {
+   "id": "c49",
+   "request": "Replace the door with green metal",
+   "images": {
+    "ref": "c49_ref.jpg",
+    "A": "c49_A.jpg",
+    "B": "c49_B.jpg",
+    "C": "c49_C.jpg",
+    "D": "c49_D.jpg"
+   },
+   "mask": "b49.png"
+  },
+  {
+   "id": "c50",
+   "request": "I want the road to be beige stone",
+   "images": {
+    "ref": "c50_ref.jpg",
+    "A": "c50_A.jpg",
+    "B": "c50_B.jpg",
+    "C": "c50_C.jpg",
+    "D": "c50_D.jpg"
+   },
+   "mask": "b50.png"
+  },
+  {
+   "id": "c51",
+   "request": "I want the largest wall to be yellow painted surface",
+   "images": {
+    "ref": "c51_ref.jpg",
+    "A": "c51_A.jpg",
+    "B": "c51_B.jpg",
+    "C": "c51_C.jpg",
+    "D": "c51_D.jpg"
+   },
+   "mask": "b51.png"
+  },
+  {
+   "id": "c52",
+   "request": "Change the wall to white brick",
+   "images": {
+    "ref": "c52_ref.jpg",
+    "A": "c52_A.jpg",
+    "B": "c52_B.jpg",
+    "C": "c52_C.jpg",
+    "D": "c52_D.jpg"
+   },
+   "mask": "b52.png"
+  },
+  {
+   "id": "c53",
+   "request": "Make the sidewalk on the right yellow brick",
+   "images": {
+    "ref": "c53_ref.jpg",
+    "A": "c53_A.jpg",
+    "B": "c53_B.jpg",
+    "C": "c53_C.jpg",
+    "D": "c53_D.jpg"
+   },
+   "mask": "b53.png"
+  }
+ ]
+}

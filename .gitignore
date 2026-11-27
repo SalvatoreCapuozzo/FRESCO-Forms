@@ -1,0 +1,5 @@
+# local answers (test mode), secrets and the deployment notes never go to the public repository
+answers/
+.streamlit/secrets.toml
+DEPLOY.md
+__pycache__/
