@@ -264,7 +264,7 @@ def form1():
     _, mid, _ = st.columns([1, 3, 1])
     with mid:
         outlined = st.toggle("Show the outline", value=True, key=f"ol_{t['id']}")
-        st.image(picture(t["image"], t["mask"], outlined), use_container_width=True)
+        st.image(picture(t["image"], t["mask"], outlined), width="stretch")
         colour = st.radio("1. What colour is the outlined surface?", d["choices"], index=None, horizontal=True,
                           key=f"c_{t['id']}")
         real = st.radio("2. Does it look like a real surface of this photograph?", REAL, index=None, horizontal=True,
@@ -294,7 +294,7 @@ def form2():
     outlined = st.toggle("Show the outlines", value=True, key=f"ol_{e['id']}")
     _, mid, _ = st.columns([1, 2, 1])
     with mid:
-        st.image(picture(e["images"]["ref"], e["mask"], outlined), use_container_width=True)
+        st.image(picture(e["images"]["ref"], e["mask"], outlined), width="stretch")
     letters = [L for L in "ABCD" if L in e["images"]]
     complete = True
     for row in (letters[:2], letters[2:]):
@@ -302,7 +302,7 @@ def form2():
         for col, L in zip(cols, row):
             with col, st.container(border=True):
                 st.markdown(f"**{L}**")
-                st.image(picture(e["images"][L], e["mask"], outlined), use_container_width=True)
+                st.image(picture(e["images"][L], e["mask"], outlined), width="stretch")
                 k = f"{e['id']}_{L}"
                 for label, opts, p in (("Colour respected?", YES_NO, "co"), ("Looks real?", YES_NO, "ro"),
                                        ("Rank for colour", RANKS, "cr"), ("Rank for realism", RANKS, "rr")):

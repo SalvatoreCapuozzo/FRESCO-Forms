@@ -1,4 +1,5 @@
-# Colour and realism of edited photographs
+# FRESCO Forms
+## Colour and realism of edited photographs
 
 A short perception study in two forms, as a [Streamlit](https://streamlit.io) app.
 
@@ -14,7 +15,7 @@ Photographs: street-level imagery © Mapillary contributors, licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The edited versions in `data/img/` are derived works
 and are shared under the same license.
 
-## Running locally
+### Running locally
 
 ```
 python -m venv .venv
