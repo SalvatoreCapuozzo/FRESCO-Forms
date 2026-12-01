@@ -290,7 +290,7 @@ def form2():
     st.markdown("#### Request")
     st.markdown(f"<div style='font-size:1.35rem;color:#fdd663'>“{e['request']}”</div>", unsafe_allow_html=True)
     st.caption("The unedited photograph, with the surface to edit outlined. Hover over an image and use its expand "
-               "button to enlarge it. Rank 1 = best; ties are allowed.")
+               "button to enlarge it. Ranks: 1 = best, 4 = worst; ties are allowed.")
     outlined = st.toggle("Show the outlines", value=True, key=f"ol_{e['id']}")
     _, mid, _ = st.columns([1, 2, 1])
     with mid:
@@ -305,7 +305,8 @@ def form2():
                 st.image(picture(e["images"][L], e["mask"], outlined), width="stretch")
                 k = f"{e['id']}_{L}"
                 for label, opts, p in (("Colour respected?", YES_NO, "co"), ("Looks real?", YES_NO, "ro"),
-                                       ("Rank for colour", RANKS, "cr"), ("Rank for realism", RANKS, "rr")):
+                                       ("Rank for colour (1 = best, 4 = worst)", RANKS, "cr"),
+                                       ("Rank for realism (1 = best, 4 = worst)", RANKS, "rr")):
                     if st.radio(label, opts, index=None, horizontal=True, key=f"{p}_{k}") is None:
                         complete = False
     if not complete:
