@@ -7,7 +7,8 @@ Colour and realism of edited street photographs: a two-form human study, as a St
           respected and does it look real; then rank the four for colour and for realism.
 
   Competitive mode  the same two forms as a game, for one player or two on the same keyboard (competitive.py, game/).
-          Its answers are the forms' answers, stored the same way.
+          Its answers are the forms' answers, stored the same way. It is the first page; "Standard mode", at its top
+          right, leads to the participant code and the two forms (a personal link, ?id=..., opens there directly).
 
 Every participant gets a code of six letters and digits, and the answers are stored under it, never under a name. The
 photographs carry opaque ids only; which editor produced which image is not in this repository.
@@ -304,22 +305,30 @@ def show_error():
 
 
 # ------------------------------------------------------------------------------------------------------------ pages
-def landing():
+def gate():
+    """The access code, if the secrets set one: asked once, before any page."""
+    code = secret("access_code")
+    if not code or st.session_state.get("granted"):
+        return
+    if st.query_params.get("code") == code:
+        st.session_state.granted = True
+        return
+    st.title("Colour and realism of edited photographs")
+    given = st.text_input("Access code", type="password")
+    if given and given == code:
+        st.session_state.granted = True
+        st.rerun()
+    elif given:
+        st.error("This code is not valid.")
+    st.stop()
+
+
+def standard():
+    """The standard mode: the participant code and the two forms."""
+    st.button("← Competitive mode", key="to_comp", on_click=go, args=("competitive_setup",))
     st.title("Colour and realism of edited photographs")
     if store().local:
         st.warning("Test mode: no answer store is configured, so answers are saved on this machine only.")
-    code = secret("access_code")
-    if code and not st.session_state.get("granted"):
-        if st.query_params.get("code") == code:
-            st.session_state.granted = True
-        else:
-            given = st.text_input("Access code", type="password")
-            if given and given == code:
-                st.session_state.granted = True
-                st.rerun()
-            elif given:
-                st.error("This code is not valid.")
-            st.stop()
     q = norm_id(st.query_params.get("id", ""))           # a personal link: ?id=K3X9Q2
     if valid_id(q) and not st.session_state.get("who"):
         st.session_state.who = q
@@ -362,11 +371,6 @@ def landing():
                   key="open2")
     st.caption("If you do both, doing form 1 first keeps it unaffected by the requests shown in form 2. You can stop at "
                "any time and continue later with the same code, on any device.")
-    with st.container(border=True):
-        st.subheader("Competitive mode")
-        st.write("The same questions as a game: alone, or two players on the same keyboard, with points, a running "
-                 "score and a leaderboard. The answers are the same as the forms'. In Italian or English.")
-        st.button("Play", type="primary", on_click=go, args=("competitive_setup",), key="open_comp")
     st.caption("Photographs: Mapillary contributors, CC BY-SA 4.0; the edited versions are shared under the same license.")
 
 
@@ -375,10 +379,10 @@ def form1():
     d = load("form1.json")
     trials, done = d["trials"], done_set("form1", who)
     left = [t for t in trials if t["id"] not in done]
-    st.button("← Main menu", key="top_menu1", on_click=go, args=("menu",))
+    st.button("← Standard mode", key="top_menu1", on_click=go, args=("standard",))
     if not left:
         st.header(f"All {len(trials)} done. Thank you!")
-        st.button("Back to the main menu", key="end_menu1", on_click=go, args=("menu",))
+        st.button("Back to the standard mode", key="end_menu1", on_click=go, args=("standard",))
         return
     t = left[0]
     t0 = st.session_state.setdefault(f"shown_{t['id']}", time.time())
@@ -410,10 +414,10 @@ def form2():
     d = load("form2.json")
     edits, done = d["edits"], done_set("form2", who)
     left = [e for e in edits if e["id"] not in done]
-    st.button("← Main menu", key="top_menu2", on_click=go, args=("menu",))
+    st.button("← Standard mode", key="top_menu2", on_click=go, args=("standard",))
     if not left:
         st.header(f"All {len(edits)} done. Thank you!")
-        st.button("Back to the main menu", key="end_menu2", on_click=go, args=("menu",))
+        st.button("Back to the standard mode", key="end_menu2", on_click=go, args=("standard",))
         return
     e = left[0]
     t0 = st.session_state.setdefault(f"shown_{e['id']}", time.time())
@@ -468,10 +472,11 @@ def competitive_game():
     competitive.game_page(CTX)
 
 
-page = st.session_state.get("page", "menu")
+gate()
+if "page" not in st.session_state:                     # first page: the competitive mode; a personal link: the forms
+    st.session_state.page = "standard" if valid_id(norm_id(st.query_params.get("id", ""))) else "competitive_setup"
+page = st.session_state.page
 if page in ("form1", "form2") and not st.session_state.get("who"):
-    page = "menu"
-if page.startswith("competitive") and secret("access_code") and not st.session_state.get("granted"):
-    page = "menu"
-{"menu": landing, "form1": form1, "form2": form2, "competitive_setup": competitive_setup,
- "competitive": competitive_game}.get(page, landing)()
+    page = "standard"
+{"standard": standard, "form1": form1, "form2": form2, "competitive_setup": competitive_setup,
+ "competitive": competitive_game}.get(page, competitive_setup)()

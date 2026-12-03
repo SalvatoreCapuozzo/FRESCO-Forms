@@ -10,7 +10,8 @@ A short perception study in two forms, as a [Streamlit](https://streamlit.io) ap
 Each participant gets a code of six letters and digits, given by the app; no name is asked. With the same code you
 can stop at any time and continue later, on any device.
 
-- **Competitive mode**: the same two forms as a game, alone or two players on one keyboard, in Italian or English.
+- **Competitive mode** (the first page; *Standard mode*, top right, leads to the two forms): the same two forms as a
+  game, alone or two players on one keyboard, in Italian or English.
   The questions and the possible answers are those of the forms, asked one step at a time (form 2's ranks by choosing
   the best, the second and the third image), and the answers are saved in the same way. Players
   never see the others' answers. Every answer scores against those of earlier participants with a rule under which an

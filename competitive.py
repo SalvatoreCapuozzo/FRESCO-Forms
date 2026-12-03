@@ -79,7 +79,9 @@ TEXT = {
         "progress": "{d} di {n} {u} fatte", "complete": "Modulo completato ✓",
         "consent": "Iniziando la partita, i giocatori e l'adulto che li accompagna (genitore o insegnante) acconsentono "
                    "all'uso delle risposte, in forma anonima, per la ricerca.",
-        "start": "Inizia", "back": "← Menu",
+        "start": "Inizia", "standard": "Modalità standard →",
+        "credits": "Fotografie: contributori di Mapillary, CC BY-SA 4.0; le versioni modificate sono condivise con la "
+                   "stessa licenza.",
         "same_codes": "I codici devono essere diversi.", "need_codes": "Scrivete il codice di ogni giocatore che ne ha già uno.",
         "nothing_left": "Questi codici hanno già completato il modulo: scegliete l'altro.", "no_code": "Non è stato possibile creare un codice: riprovate.",
         "board_btn": "🏆 Classifica", "board_title": "Classifica delle migliori partite", "form_tab": "Modulo {f}",
@@ -106,7 +108,9 @@ TEXT = {
         "progress": "{d} of {n} {u} done", "complete": "Form complete ✓",
         "consent": "By starting the game, the players and the adult with them (parent or teacher) agree that the answers "
                    "are used anonymously for research.",
-        "start": "Start", "back": "← Menu",
+        "start": "Start", "standard": "Standard mode →",
+        "credits": "Photographs: Mapillary contributors, CC BY-SA 4.0; the edited versions are shared under the same "
+                   "license.",
         "same_codes": "The codes must differ.", "need_codes": "Type the code of every player who already has one.",
         "nothing_left": "These codes have already completed the form: choose the other one.", "no_code": "No code could be made: try again.",
         "board_btn": "🏆 Leaderboard", "board_title": "Leaderboard of the best games", "form_tab": "Form {f}",
@@ -424,7 +428,7 @@ def on_event(ctx):
     kind = v.get("type")
     if kind == "menu":
         st.session_state.pop("game", None)
-        ctx.go("menu")
+        ctx.go("competitive_setup")
         return
     if kind == "stop":
         finish(ctx, g, "stopped")
@@ -501,8 +505,13 @@ def board_dialog(lang):
 def setup_page(ctx):
     lang = st.session_state.get("comp_lang", "it")
     T = TEXT[lang]
-    st.button(T["back"], key="comp_back", on_click=ctx.go, args=("menu",))
-    st.title(T["title"])
+    head, right = st.columns([5, 1], vertical_alignment="center")
+    with right:                                             # the participant code and the two forms
+        st.button(T["standard"], key="comp_standard", on_click=ctx.go, args=("standard",), width="stretch")
+    with head:
+        st.title(T["title"])
+    if ctx.store().local:
+        st.warning("Test mode: no answer store is configured, so answers are saved on this machine only.")
     st.write(T["intro"])
     lang = st.radio(T["language"], ["it", "en"], format_func={"it": "Italiano", "en": "English"}.get, horizontal=True,
                     key="comp_lang")
@@ -566,12 +575,13 @@ def setup_page(ctx):
         st.rerun()
     elif problem:
         st.caption(problem)
+    st.caption(T["credits"])
 
 
 def game_page(ctx):
     g = st.session_state.get("game")
     if not g:
-        ctx.go("menu")
+        ctx.go("competitive_setup")
         st.rerun()
     st.markdown("<style>[data-stale='true']{opacity:1 !important;transition:none !important}</style>",
                 unsafe_allow_html=True)                    # no fading while a round is being stored
