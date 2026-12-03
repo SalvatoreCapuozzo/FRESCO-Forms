@@ -61,9 +61,11 @@ FORM_KEY = {1: "form1", 2: "form2"}
 
 TEXT = {
     "it": {
-        "title": "Modalità competitiva",
-        "intro": "Le stesse domande dei moduli, come una sfida, da soli o in due sulla stessa tastiera. Si gioca con la "
-                 "tastiera; il mouse serve solo qui.",
+        "title": "Judge the AI with Colors",
+        "subtitle": "Due giochi in modalità competitiva, con le stesse domande dei due moduli dello studio. Giocando "
+                    "raccogliete dati per la ricerca e ci aiutate a capire se l'IA che ha modificato le foto si "
+                    "comporta bene.",
+        "intro": "Da soli o in due sulla stessa tastiera. Si gioca con la tastiera; il mouse serve solo qui.",
         "language": "Lingua", "form": "Modulo",
         "form1": "1 · Una foto alla volta: di che colore è la superficie? Sembra vera?",
         "form2": "2 · Quattro modifiche della stessa foto a confronto, con la richiesta",
@@ -77,8 +79,8 @@ TEXT = {
         "full": "Il modulo completo ha {n} {u}. Ogni partita riprende da dove ogni giocatore era arrivato: giocando "
                 "più partite con lo stesso codice lo si completa.",
         "progress": "{d} di {n} {u} fatte", "complete": "Modulo completato ✓",
-        "consent": "Iniziando la partita, i giocatori e l'adulto che li accompagna (genitore o insegnante) acconsentono "
-                   "all'uso delle risposte, in forma anonima, per la ricerca.",
+        "consent": "Iniziando la partita, i giocatori acconsentono all'uso delle risposte, in forma anonima, per la "
+                   "ricerca.",
         "start": "Inizia", "standard": "Modalità standard →",
         "credits": "Fotografie: contributori di Mapillary, CC BY-SA 4.0; le versioni modificate sono condivise con la "
                    "stessa licenza.",
@@ -90,9 +92,11 @@ TEXT = {
         "cols": ["#", "Codice", "Media", "Round", "Data"],
     },
     "en": {
-        "title": "Competitive mode",
-        "intro": "The same questions as the forms, as a challenge, alone or two players on the same keyboard. You play "
-                 "with the keyboard; the mouse is needed only here.",
+        "title": "Judge the AI with Colors",
+        "subtitle": "Two games in competitive mode, with the same questions as the study's two forms. By playing you "
+                    "collect data for research and help us understand whether the AI that edited the photographs "
+                    "behaves well.",
+        "intro": "Alone or two players on the same keyboard. You play with the keyboard; the mouse is needed only here.",
         "language": "Language", "form": "Form",
         "form1": "1 · One photograph at a time: what colour is the surface? Does it look real?",
         "form2": "2 · Four edits of the same photograph side by side, with the request",
@@ -106,8 +110,7 @@ TEXT = {
         "full": "The whole form has {n} {u}. Each game continues where each player stopped: playing several games "
                 "with the same code completes it.",
         "progress": "{d} of {n} {u} done", "complete": "Form complete ✓",
-        "consent": "By starting the game, the players and the adult with them (parent or teacher) agree that the answers "
-                   "are used anonymously for research.",
+        "consent": "By starting the game, the players agree that the answers are used anonymously for research.",
         "start": "Start", "standard": "Standard mode →",
         "credits": "Photographs: Mapillary contributors, CC BY-SA 4.0; the edited versions are shared under the same "
                    "license.",
@@ -502,6 +505,19 @@ def board_dialog(lang):
     return _DIALOGS[lang]
 
 
+def choice(label, options, fmt, name, lang, index=0, **kw):
+    """A radio whose labels follow the language. Streamlit keeps a radio's value as the label shown, so after a change
+    of language it would give back that label, not the option: each language has its own widget, and the choice is
+    kept in st.session_state[name] across languages."""
+    options = list(options)
+    current = st.session_state.get(name)
+    if current in options:
+        index = options.index(current)
+    value = st.radio(label, options, index=index, format_func=fmt, key=f"{name}_{lang}", **kw)
+    st.session_state[name] = value
+    return value
+
+
 def setup_page(ctx):
     lang = st.session_state.get("comp_lang", "it")
     T = TEXT[lang]
@@ -512,21 +528,23 @@ def setup_page(ctx):
         st.title(T["title"])
     if ctx.store().local:
         st.warning("Test mode: no answer store is configured, so answers are saved on this machine only.")
-    st.write(T["intro"])
+    st.markdown(f"<div style='font-size:1.25rem;line-height:1.45;margin:-.4rem 0 .6rem'>{T['subtitle']}</div>",
+                unsafe_allow_html=True)
+    st.caption(T["intro"])
     lang = st.radio(T["language"], ["it", "en"], format_func={"it": "Italiano", "en": "English"}.get, horizontal=True,
                     key="comp_lang")
     T = TEXT[lang]
     if st.button(T["board_btn"], key="comp_board"):
         board_dialog(lang)(ctx)
-    form = st.radio(T["form"], [1, 2], format_func=lambda f: T[f"form{f}"], key="comp_form")
-    n = st.radio(T["players"], [2, 1], format_func=lambda k: T["two"] if k == 2 else T["one"], horizontal=True,
-                 key="comp_players")
+    form = choice(T["form"], [1, 2], lambda f: T[f"form{f}"], "comp_form", lang)
+    n = choice(T["players"], [1, 2], lambda k: T["two"] if k == 2 else T["one"], "comp_players", lang,
+               horizontal=True)                            # one player unless two are chosen
     players, problem = [], None
     for k, col in enumerate(st.columns(n), 1):
         with col:
             st.markdown(f"**{T['player'].format(k=k)}**")
-            has = st.radio(T["player"].format(k=k), ["new", "have"], format_func=lambda x: T[x], key=f"comp_has{k}",
-                           label_visibility="collapsed")
+            has = choice(T["player"].format(k=k), ["new", "have"], lambda x: T[x], f"comp_has{k}", lang,
+                         label_visibility="collapsed")
             code = None
             if has == "have":
                 typed = st.text_input(T["code"].format(k=k), max_chars=9, key=f"comp_code{k}", placeholder="K3X9Q2")
@@ -547,9 +565,9 @@ def setup_page(ctx):
     if len(set(known)) < len(known):
         problem = T["same_codes"]
     st.caption(T["codes_note"])
-    rounds = st.radio(T["length"], list(ROUNDS[form]), index=1, horizontal=True, key=f"comp_rounds{form}",
-                      format_func=lambda r: f"{T[('short', 'normal', 'long')[ROUNDS[form].index(r)]]} "
-                                            f"({r} {T['units'][form]})")
+    rounds = choice(T["length"], ROUNDS[form], lambda r: f"{T[('short', 'normal', 'long')[ROUNDS[form].index(r)]]} "
+                                                       f"({r} {T['units'][form]})", f"comp_rounds{form}", lang,
+                    index=1, horizontal=True)
     st.caption(T["full"].format(n=len(items(ctx, form)), u=T["units"][form]))
     st.info(T["consent"])
     if st.button(T["start"], type="primary", disabled=problem is not None, key="comp_start"):
@@ -563,8 +581,8 @@ def setup_page(ctx):
                          for k, c in enumerate(ids)],
              "items": [], "status": "playing", "start_utc": ctx.now(), "updated_utc": ctx.now(), "error": None,
              "leaderboard": None, "board_start": None, "summary": None,
-             "consent": {"given": "at the start of the game, by the players with an accompanying adult (parent or "
-                                  "teacher)", "text": T["consent"], "utc": ctx.now()}}
+             "consent": {"given": "at the start of the game, by the players", "text": T["consent"],
+                         "utc": ctx.now()}}
         begin_round(ctx, g)
         if g["current"] is None:
             st.error(T["nothing_left"])

@@ -38,7 +38,7 @@ REAL = ["Yes, real", "No, looks edited / fake"]
 YES_NO = ["Yes", "No"]
 RANKS = [1, 2, 3, 4]
 
-st.set_page_config(page_title="Colour study", layout="wide")
+st.set_page_config(page_title="Judge the AI with Colors", layout="wide")
 
 
 # ------------------------------------------------------------------------------------------------------------ data
