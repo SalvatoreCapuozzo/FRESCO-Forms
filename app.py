@@ -6,17 +6,25 @@ Colour and realism of edited street photographs: a two-form human study, as a St
   Form 2  four edited versions of the same photograph side by side, with the request: for each, is the colour
           respected and does it look real; then rank the four for colour and for realism.
 
-The photographs carry opaque ids only; which editor produced which image is not in this repository.
+  Competitive mode  the same two forms as a game, for one player or two on the same keyboard (competitive.py, game/).
+          Its answers are the forms' answers, stored the same way.
+
+Every participant gets a code of six letters and digits, and the answers are stored under it, never under a name. The
+photographs carry opaque ids only; which editor produced which image is not in this repository.
 
 Answers are stored as one small JSON file per answer in a private GitHub repository, set in the app's secrets.
 Without them the answers are written to ./answers/ (local test mode, flagged on the page).
 """
 import base64
+import io
 import json
 import re
+import secrets as pysecrets
+import tarfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import requests
@@ -66,6 +74,7 @@ class GitHubStore:
 
     def __init__(self, token, repo, branch, root):
         self.repo, self.branch, self.root = repo, branch, root.strip("/")
+        self.key = f"{repo}@{branch}/{self.root}"
         self.s = requests.Session()
         self.s.headers.update({"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                                "X-GitHub-Api-Version": "2022-11-28"})
@@ -95,12 +104,61 @@ class GitHubStore:
         r.raise_for_status()
         raise RuntimeError(f"GitHub answered {r.status_code}")
 
+    def snapshot(self):
+        """Every JSON file under <path>, as {path relative to it: bytes}, from one archive of the repository."""
+        r = self.s.get(f"{self.api}/repos/{self.repo}/tarball/{self.branch}", timeout=90)
+        r.raise_for_status()
+        out, prefix = {}, self.root + "/"
+        with tarfile.open(fileobj=io.BytesIO(r.content), mode="r:gz") as tf:
+            for m in tf.getmembers():
+                rel = m.name.split("/", 1)[1] if "/" in m.name else ""
+                if m.isfile() and rel.startswith(prefix) and rel.endswith(".json"):
+                    out[rel[len(prefix):]] = tf.extractfile(m).read()
+        return out
+
+    def update_json(self, rel, change):
+        """Read <path>/<rel>, apply change(data) -> data, write it back; if another game wrote meanwhile, read again."""
+        url = f"{self.api}/repos/{self.repo}/contents/{self.root}/{rel}"
+        for attempt in range(6):
+            r = self.s.get(url, params={"ref": self.branch}, timeout=30)
+            if r.status_code == 404:
+                data, sha = {}, None
+            else:
+                r.raise_for_status()
+                meta = r.json()
+                sha = meta["sha"]
+                if meta.get("encoding") == "base64" and meta.get("content"):
+                    body = base64.b64decode(meta["content"])
+                else:                                       # over 1 MB the API sends the file only on request
+                    body = self.s.get(url, params={"ref": self.branch}, timeout=60,
+                                      headers={"Accept": "application/vnd.github.raw+json"}).content
+                data = json.loads(body.decode("utf-8")) if body.strip() else {}
+            new = change(data)
+            put = {"message": f"competitive {rel}", "branch": self.branch,
+                   "content": base64.b64encode(json.dumps(new, indent=1).encode("utf-8")).decode("ascii")}
+            if sha:
+                put["sha"] = sha
+            w = self.s.put(url, json=put, timeout=30)
+            if w.status_code in (200, 201):
+                return new
+            if w.status_code in (409, 422, 500, 502, 503, 504):
+                time.sleep(0.5 + attempt)
+                continue
+            w.raise_for_status()
+        raise RuntimeError(f"{rel} could not be updated")
+
 
 class LocalStore:
     local = True
 
     def __init__(self, folder):
         self.folder = folder
+        self.key = str(folder)
+
+    def snapshot(self):
+        if not self.folder.exists():
+            return {}
+        return {p.relative_to(self.folder).as_posix(): p.read_bytes() for p in self.folder.rglob("*.json")}
 
     def answered(self, form, who):
         d = self.folder / form / who
@@ -112,6 +170,13 @@ class LocalStore:
         p = d / f"{key}.json"
         if not p.exists():
             p.write_text(json.dumps(record, indent=1), encoding="utf-8")
+
+    def update_json(self, rel, change):
+        p = self.folder / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        new = change(json.loads(p.read_text(encoding="utf-8")) if p.exists() else {})
+        p.write_text(json.dumps(new, indent=1), encoding="utf-8")
+        return new
 
 
 def secret(*keys):
@@ -154,6 +219,36 @@ def save(form, who, key, record):
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+# ------------------------------------------------------------------------------------------------ participant codes
+CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"           # no 0/o, 1/l/i: easy to copy by hand
+
+
+def norm_id(s):
+    return re.sub(r"[^a-z0-9]", "", str(s).lower())
+
+
+def valid_id(code):
+    return re.fullmatch(r"[a-z0-9]{6}", code or "") is not None
+
+
+def new_id():
+    """A fresh code of six letters and digits that no participant has yet."""
+    for _ in range(20):
+        code = "".join(pysecrets.choice(CODE_CHARS) for _ in range(6))
+        if not store().answered("form1", code) and not store().answered("form2", code):
+            return code
+    raise RuntimeError("no free code")
+
+
+def assign_new_code():
+    try:
+        st.session_state.who = new_id()
+        st.session_state.code_input = ""
+        st.session_state.pop("error", None)
+    except Exception as e:
+        st.session_state.error = f"No code could be made just now ({type(e).__name__}). Please try again."
 
 
 # Navigation and submission happen in button callbacks, which run before the page is drawn again: one run per click,
@@ -209,11 +304,26 @@ def landing():
             elif given:
                 st.error("This code is not valid.")
             st.stop()
-    who0 = st.session_state.get("who") or re.sub(r"[^a-z]", "", str(st.query_params.get("who", "")).lower())
-    raw = st.text_input("Your name (letters only)", value=who0, max_chars=24, key="name_input")
-    who = re.sub(r"[^a-z]", "", raw.lower())
-    if raw and raw.lower() != who:
-        st.caption(f"Your answers will be saved under the name **{who or '?'}**.")
+    q = norm_id(st.query_params.get("id", ""))           # a personal link: ?id=K3X9Q2
+    if valid_id(q) and not st.session_state.get("who"):
+        st.session_state.who = q
+    st.subheader("Your participant code")
+    st.caption("Your answers are saved under a code of six letters and digits, never under your name. Note it down: "
+               "with it you can stop at any time and continue later, on any device.")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.button("I'm new: give me a code", on_click=assign_new_code, key="new_code")
+    with c2:
+        typed = st.text_input("I already have a code", max_chars=9, key="code_input", placeholder="e.g. K3X9Q2")
+        if typed:
+            if valid_id(norm_id(typed)):
+                st.session_state.who = norm_id(typed)
+            else:
+                st.caption("A code has six letters and digits.")
+    show_error()
+    who = st.session_state.get("who", "")
+    if who:
+        st.success(f"Your code: **{who.upper()}**")
     n1, n2 = len(load("form1.json")["trials"]), len(load("form2.json")["edits"])
     c1, c2 = st.columns(2)
     with c1, st.container(border=True):
@@ -235,7 +345,12 @@ def landing():
         st.button("Open form 2", type="primary", disabled=not who, on_click=open_form, args=("form2", who),
                   key="open2")
     st.caption("If you do both, doing form 1 first keeps it unaffected by the requests shown in form 2. You can stop at "
-               "any time and continue later with the same name, on any device.")
+               "any time and continue later with the same code, on any device.")
+    with st.container(border=True):
+        st.subheader("Competitive mode")
+        st.write("The same questions as a game: alone, or two players on the same keyboard, with points, a running "
+                 "score and a leaderboard. The answers are the same as the forms'. In Italian or English.")
+        st.button("Play", type="primary", on_click=go, args=("competitive_setup",), key="open_comp")
     st.caption("Photographs: Mapillary contributors, CC BY-SA 4.0; the edited versions are shared under the same license.")
 
 
@@ -316,7 +431,24 @@ def form2():
               args=(e["id"], letters, t0))
 
 
+CTX = SimpleNamespace(load=load, store=store, done_set=done_set, now=now, go=go, new_id=new_id, valid_id=valid_id,
+                      norm_id=norm_id)
+
+
+def competitive_setup():
+    import competitive
+    competitive.setup_page(CTX)
+
+
+def competitive_game():
+    import competitive
+    competitive.game_page(CTX)
+
+
 page = st.session_state.get("page", "menu")
-if page != "menu" and not st.session_state.get("who"):
+if page in ("form1", "form2") and not st.session_state.get("who"):
     page = "menu"
-{"menu": landing, "form1": form1, "form2": form2}[page]()
+if page.startswith("competitive") and secret("access_code") and not st.session_state.get("granted"):
+    page = "menu"
+{"menu": landing, "form1": form1, "form2": form2, "competitive_setup": competitive_setup,
+ "competitive": competitive_game}.get(page, landing)()

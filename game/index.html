@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Competitive mode</title>
+<style>
+:root{--bg:#202124;--panel:#292a2d;--line:#5f6368;--text:#e8eaed;--muted:#9aa0a6;
+  --p0:#14b8a6;--p1:#ec4899;--shared:#9aa0a6;--accent:#fdd663;--H:720px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{padding:6px 4px 14px;outline:none}
+h1{font-size:1.7rem;margin:.2rem 0 .4rem} h2{font-size:1.25rem;margin:.9rem 0 .4rem} h3{font-size:1.05rem;margin:.6rem 0 .3rem}
+.muted{color:var(--muted)} .small{font-size:.85rem} .big{font-size:1.2rem}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.title{font-weight:700;font-size:1.15rem}
+.scores{display:flex;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 14px;background:var(--panel);border:2px solid var(--line);font-weight:700}
+.chip.p0{border-color:var(--p0)} .chip.p1{border-color:var(--p1)}
+.chip .pts{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.code{font:700 .9em ui-monospace,Consolas,monospace;letter-spacing:.06em}
+.crown{color:var(--accent)}
+.badge{display:inline-block;width:1.1em;text-align:center;font-weight:900}
+.p0c{color:var(--p0)} .p1c{color:var(--p1)}
+.kc{display:inline-block;min-width:1.7em;padding:.05em .35em;border-radius:6px;border:2px solid var(--shared);background:#1b1c1e;
+  font:700 .95rem ui-monospace,Consolas,monospace;text-align:center;line-height:1.35}
+.kc.p0{border-color:var(--p0);color:var(--p0)} .kc.p1{border-color:var(--p1);color:var(--p1)}
+.row{display:flex;gap:16px;align-items:flex-start}
+.ib{position:relative;display:inline-block;line-height:0;border-radius:6px;overflow:hidden;background:#000}
+.ib img{display:block;max-width:100%}
+.ib img.ol{position:absolute;left:0;top:0;width:100%;height:100%}
+.main1 .ib img{max-height:calc(var(--H)*.6)}
+.side{flex:1;min-width:300px}
+.q{font-weight:700;margin:.2rem 0 .35rem;font-size:1.05rem} .qh{font-size:.85rem;color:var(--muted);margin:-.2rem 0 .4rem}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tile{display:flex;align-items:center;gap:8px;background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:5px 8px;min-height:38px}
+.tile .nm{flex:1;font-weight:600}
+.tile.sel0{border-color:var(--p0);box-shadow:0 0 0 2px var(--p0) inset}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid #000;flex:none;display:inline-block;vertical-align:middle}
+.status{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.pl{flex:1;min-width:220px;background:var(--panel);border-radius:10px;padding:8px 10px;border:2px solid var(--line)}
+.pl.p0{border-color:var(--p0)} .pl.p1{border-color:var(--p1)}
+.pl .who{font-weight:800;margin-bottom:4px}
+.tick{display:inline-block;margin-right:10px} .ok{color:#81c995} .wait{color:var(--muted)}
+.hint{color:var(--muted);font-size:.85rem;margin-top:8px}
+.go{display:inline-block;margin-top:10px;padding:8px 16px;border-radius:8px;background:var(--accent);color:#202124;font-weight:800}
+.main2{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);gap:16px;align-items:start}
+.req{font-size:1.25rem;color:var(--accent);margin:.1rem 0 .5rem;font-weight:700}
+.main2 .ref img{max-height:calc(var(--H)*.27)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{background:var(--panel);border:3px solid var(--line);border-radius:10px;padding:6px;text-align:center}
+.card.on0{border-color:var(--p0)} .card.on1{border-color:var(--p1)} .card.on0.on1{border-color:var(--p0) var(--p1) var(--p1) var(--p0)}
+.card .lab{display:flex;align-items:center;gap:8px;font-weight:900;font-size:1.2rem;margin:0 2px 4px}
+.card .ib img{max-height:calc(var(--H)*.3)}
+.card .ans{text-align:left;margin-top:4px;font-size:.92rem}
+.reveal .card .ib img{max-height:calc(var(--H)*.2)}
+.bars{display:flex;flex-direction:column;gap:4px}
+.bar{display:flex;align-items:center;gap:8px}
+.bar .lb{width:12em;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.bar .tr{flex:1;height:22px;background:#1b1c1e;border-radius:6px;position:relative;overflow:hidden}
+.bar .fl{height:100%;background:#5f6368}
+.bar .pc{width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+.gain{font-size:2rem;font-weight:900}
+.gains .pl{min-width:150px;padding:6px 10px} .gains .gain{font-size:1.7rem}
+.parts{font-size:.85rem;color:var(--muted)}
+.stack{display:flex;height:22px;border-radius:6px;overflow:hidden;flex:1;background:#1b1c1e}
+.stack div{height:100%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;overflow:hidden}
+.lead{font-size:1.4rem;font-weight:900;margin:.5rem 0 .3rem}
+.sb{display:flex;flex-direction:column;gap:6px}
+.sb .bar .lb{width:9em} .sb .bar .tr{height:26px}
+.sb .p0 .fl{background:var(--p0)} .sb .p1 .fl{background:var(--p1)}
+table.lb{border-collapse:collapse;width:100%;max-width:640px}
+table.lb td,table.lb th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.lb tr.me{background:#3c3d40;font-weight:800}
+.kb{display:inline-flex;flex-direction:column;gap:4px;padding:10px;background:#18191b;border-radius:12px;border:1px solid var(--line)}
+.kb .r{display:flex;gap:4px}
+.kb .k{height:46px;border-radius:7px;background:#2b2c2f;border:2px solid #3a3b3e;color:#777;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;font:700 .95rem ui-monospace,Consolas,monospace;position:relative;padding:0 2px}
+.kb .k .a{font:600 .58rem system-ui,sans-serif;color:inherit;opacity:.95;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.kb .k.p0{border-color:var(--p0);color:var(--p0);background:#14302d} .kb .k.p1{border-color:var(--p1);color:var(--p1);background:#3a1d2c}
+.kb .k.sh{border-color:#bbb;color:#e8eaed;background:#3a3b3e}
+.kb .k .dot{position:absolute;top:3px;right:4px;width:9px;height:9px;border-radius:50%;border:1px solid #000}
+.kb.compact{padding:6px;gap:3px} .kb.compact .r{gap:3px}
+.kb.compact .k{height:34px;font-size:.78rem;border-radius:5px} .kb.compact .k .a{font-size:.5rem}
+.kb.compact .k .dot{width:6px;height:6px;top:2px;right:2px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0}
+.err{color:#f28b82;font-weight:700}
+.btn{cursor:pointer;border:0;border-radius:8px;padding:10px 18px;font-weight:800;background:var(--accent);color:#202124;font-size:1rem}
+.note{background:#3a3424;border:2px solid var(--accent);border-radius:10px;padding:8px 12px;margin:8px 0;max-width:62em}
+.trophy{color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app" tabindex="0"></div>
+<script>
+"use strict";
+// ------------------------------------------------------------------------- the Streamlit component protocol
+const send = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data || {}), "*");
+const setValue = v => send("streamlit:setComponentValue", {value: v, dataType: "json"});
+let lastH = 0;
+function fitHeight() {
+  const h = Math.ceil(document.getElementById("app").getBoundingClientRect().height) + 8;
+  if (Math.abs(h - lastH) > 2) { lastH = h; send("streamlit:setFrameHeight", {height: h}); }
+}
+new ResizeObserver(fitHeight).observe(document.getElementById("app"));
+
+// ------------------------------------------------------------------------- texts
+const COLOURS = ["black", "gray", "white", "red", "brown", "yellow", "blue", "green", "beige", "orange", "other"];
+const SW = {black: "#111", gray: "#8c8c8c", white: "#f2f2f2", red: "#d93025", brown: "#7a4a28", yellow: "#f6c915",
+  blue: "#1a73e8", green: "#1e8e3e", beige: "#d8c3a0", orange: "#f07c14",
+  other: "conic-gradient(#d93025,#f6c915,#1e8e3e,#1a73e8,#d93025)"};
+const DARK_TEXT = {white: 1, yellow: 1, beige: 1, gray: 1, orange: 1};
+const T = {
+  it: {
+    title: "Modalità competitiva", form: {1: "Modulo 1 · una foto alla volta", 2: "Modulo 2 · quattro modifiche a confronto"},
+    round: "Round {i} di {n}", player: "Giocatore {k}", codeOf: "codice",
+    colour: {black: "nero", gray: "grigio", white: "bianco", red: "rosso", brown: "marrone", yellow: "giallo", blue: "blu / azzurro",
+      green: "verde", beige: "beige", orange: "arancione", other: "altro"},
+    q1: "Di che colore è la superficie contornata, come la vedi in questa foto?",
+    q1h: "Giudica come in una scena vera: un muro rosso all'ombra è sempre rosso.",
+    q2: "Sembra una superficie vera di questa foto?", yesReal: "Sì, sembra vera", noReal: "No, sembra modificata o finta",
+    request: "Richiesta", ref: "La foto com'era, con la superficie da cambiare contornata",
+    co: "Il colore richiesto è rispettato?", ro: "Sembra vera?",
+    cr: "Posizione per il colore (1 = migliore, 4 = peggiore)", rr: "Posizione per il realismo (1 = migliore, 4 = peggiore)",
+    ties: "Si può dare la stessa posizione a più immagini.",
+    image: "immagine", yes: "Sì", no: "No", undo: "annulla", rank: "posizione",
+    done: "✓ Fatto", cdone: "colore", rdone: "vera o no",
+    outline: "Spazio: mostra o nascondi il contorno", esc: "Esc due volte: termina la partita",
+    escAgain: "Premi di nuovo Esc per terminare la partita",
+    next: "Invio: avanti", saving: "Un attimo, salvo le risposte…",
+    error: "Non è stato possibile salvare le risposte. Premi Invio per riprovare.",
+    points: "punti", lead: "In testa: {name}", tie: "Parità!",
+    parts: {colour: "colore", real: "vera", colour_ok: "colore rispettato", real_ok: "vera", colour_rank: "posizione colore",
+      real_rank: "posizione realismo"},
+    respected: "rispettato", realShort: "vera",
+    how: "Guardate bene e rispondete come vedete voi: i punti premiano le risposte sincere. Ogni risposta vale di più " +
+      "quanto più, per questa foto, è stata data da chi ha giocato prima di voi rispetto alle altre foto: indovinare " +
+      "la risposta più comune non serve. Durante la partita nessuno vede le risposte degli altri. La velocità non dà punti.",
+    newCode: "Codice nuovo: annotatelo per continuare un'altra volta!",
+    summary1: "Cosa hanno visto le persone: quando a un modello è stato chiesto un colore, il colore che le persone hanno nominato",
+    summary2: "Quanto spesso le persone hanno giudicato rispettato il colore chiesto a un modello",
+    asked: "chiesto", keys: "I tasti", shared: "Tasti comuni", solo: "Usa i tasti di uno dei due lati.",
+    start: "Premete Invio per iniziare", click: "Se i tasti non rispondono, cliccate qui una volta.",
+    win: "Vince il {name}!", draw: "Pareggio!", soloEnd: "Partita finita!", stopped: "Partita terminata",
+    mean: "media per round", rounds: "round", total: "totale",
+    board: "Classifica delle migliori partite", boardNote: "Media dei punti per round, partite di almeno {k} round.",
+    rank: "{name}: {r}º su {n}", none: "Nessuna partita in classifica per ora.",
+    menu: "Invio: torna al menu", cols: ["#", "Codice", "Media", "Round", "Data"], short: "Troppo pochi round per la classifica.",
+    noStats: "La classifica non è disponibile in questo momento.", keepCode: "Il vostro codice, per continuare un'altra volta:"
+  },
+  en: {
+    title: "Competitive mode", form: {1: "Form 1 · one photograph at a time", 2: "Form 2 · four edits side by side"},
+    round: "Round {i} of {n}", player: "Player {k}", codeOf: "code",
+    colour: {black: "black", gray: "gray", white: "white", red: "red", brown: "brown", yellow: "yellow", blue: "blue",
+      green: "green", beige: "beige", orange: "orange", other: "other"},
+    q1: "What colour is the outlined surface, as you read it in this photograph?",
+    q1h: "Judge it as you would a real scene: a red wall in shadow is still red.",
+    q2: "Does it look like a real surface of this photograph?", yesReal: "Yes, real", noReal: "No, looks edited / fake",
+    request: "Request", ref: "The photograph as it was, with the surface to change outlined",
+    co: "Is the requested colour respected?", ro: "Does it look real?",
+    cr: "Rank for colour (1 = best, 4 = worst)", rr: "Rank for realism (1 = best, 4 = worst)",
+    ties: "Several images may share a rank.",
+    image: "image", yes: "Yes", no: "No", undo: "undo", rank: "rank",
+    done: "✓ Done", cdone: "colour", rdone: "real or not",
+    outline: "Space: show or hide the outline", esc: "Esc twice: end the game",
+    escAgain: "Press Esc again to end the game",
+    next: "Enter: next", saving: "One moment, saving the answers…",
+    error: "The answers could not be saved. Press Enter to try again.",
+    points: "points", lead: "In the lead: {name}", tie: "It's a tie!",
+    parts: {colour: "colour", real: "real", colour_ok: "colour respected", real_ok: "real", colour_rank: "colour rank",
+      real_rank: "realism rank"},
+    respected: "respected", realShort: "real",
+    how: "Look carefully and answer the way you see it: points reward honest answers. An answer is worth more the more " +
+      "often the people before you gave it for this photograph, compared with the other photographs, so guessing the " +
+      "most common answer does not help. During the game nobody sees anyone else's answers. Speed earns nothing.",
+    newCode: "New code: note it down to continue another time!",
+    summary1: "What people saw: when a model was asked for a colour, the colour people named",
+    summary2: "How often people judged the colour asked of a model as respected",
+    asked: "asked", keys: "The keys", shared: "Shared keys", solo: "Use the keys of either side.",
+    start: "Press Enter to start", click: "If the keys do not respond, click here once.",
+    win: "{name} wins!", draw: "It's a draw!", soloEnd: "Game over!", stopped: "Game ended",
+    mean: "mean per round", rounds: "rounds", total: "total",
+    board: "Leaderboard of the best games", boardNote: "Mean points per round, games of at least {k} rounds.",
+    rank: "{name}: #{r} of {n}", none: "No game on the leaderboard yet.",
+    menu: "Enter: back to the menu", cols: ["#", "Code", "Mean", "Rounds", "Date"], short: "Too few rounds for the leaderboard.",
+    noStats: "The leaderboard is not available right now.", keepCode: "Your code, to continue another time:"
+  }
+};
+const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+// ------------------------------------------------------------------------- keys: the physical key (event.code)
+const LABEL = {Backquote: "\\", Minus: "'", Equal: "ì", Backspace: "⌫", Tab: "↹", BracketLeft: "è", BracketRight: "+",
+  Enter: "Invio ↵", CapsLock: "⇪", Semicolon: "ò", Quote: "à", Backslash: "ù", ShiftLeft: "⇧", ShiftRight: "⇧",
+  IntlBackslash: "<", Comma: ",", Period: ".", Slash: "-", Space: "Spazio", Escape: "Esc"};
+const lab = c => LABEL[c] || (c.startsWith("Key") ? c.slice(3) : c.startsWith("Digit") ? c.slice(5) : c);
+const KEYS = {
+  1: [
+    {KeyQ: ["colour", "black"], KeyW: ["colour", "gray"], KeyE: ["colour", "white"], KeyR: ["colour", "red"], KeyT: ["colour", "brown"],
+     KeyA: ["colour", "yellow"], KeyS: ["colour", "blue"], KeyD: ["colour", "green"], KeyF: ["colour", "beige"], KeyG: ["colour", "orange"],
+     KeyZ: ["colour", "other"], Digit1: ["real", 1], Digit2: ["real", 0]},
+    {KeyU: ["colour", "black"], KeyI: ["colour", "gray"], KeyO: ["colour", "white"], KeyP: ["colour", "red"], BracketLeft: ["colour", "brown"],
+     KeyJ: ["colour", "yellow"], KeyK: ["colour", "blue"], KeyL: ["colour", "green"], Semicolon: ["colour", "beige"], Quote: ["colour", "orange"],
+     KeyM: ["colour", "other"], Digit9: ["real", 1], Digit0: ["real", 0]}],
+  2: [
+    {KeyQ: ["yes"], KeyW: ["no"], Digit1: ["rank", 1], Digit2: ["rank", 2], Digit3: ["rank", 3], Digit4: ["rank", 4], KeyZ: ["undo"]},
+    {KeyO: ["yes"], KeyP: ["no"], Digit7: ["rank", 1], Digit8: ["rank", 2], Digit9: ["rank", 3], Digit0: ["rank", 4], KeyM: ["undo"]}]
+};
+const SHARED = {Space: "outline", Enter: "next", Escape: "stop"};
+const QUESTIONS2 = ["colour_ok", "real_ok", "colour_rank", "real_rank"];
+const keyFor = (p, match) => Object.keys(KEYS[S.a.form][p]).find(c => match(KEYS[S.a.form][p][c]));
+// the keys for an answer, in each player's colour (one player may use either side)
+const caps = match => [0, 1].map(p => {
+  const c = keyFor(p, match);
+  return c ? `<span class="kc ${S.a.players.length === 2 ? "p" + p : "p0"}">${esc(lab(c))}</span>` : "";
+}).join(" ");
+const caps2 = (p, match) => {
+  const c = keyFor(solo() ? 0 : p, match);
+  return c ? `<span class="kc ${pcls(p)}">${esc(lab(c))}</span>` : "";
+};
+
+// ------------------------------------------------------------------------- state
+const S = {a: null, phase: "intro", r: null, ans: [], done: [], ms: [], t0: 0, outline: true, totals: [0, 0], local: null,
+  sent: null, played: 0, escAt: 0, timer: null, H: 720};
+const t = () => T[S.a.lang] || T.it;
+const players = () => S.a.players;
+const solo = () => S.a.players.length === 1;
+const pcls = i => solo() ? "p0" : "p" + i;
+const mark = i => (i === 0 ? "◆" : "●");
+const pname = i => fmt(t().player, {k: i + 1});
+const who = i => `<span class="${pcls(i)}c">${mark(i)}</span> ${pname(i)} <span class="code muted">${esc(players()[i].id)}</span>`;
+
+function measure() {
+  let h = 0;
+  try { h = window.parent.innerHeight; } catch (e) {}
+  if (!h || h < 400) h = Math.round((window.screen.availHeight || 800) * 0.82);
+  S.H = Math.max(520, h - 130);
+  document.documentElement.style.setProperty("--H", S.H + "px");
+}
+
+window.addEventListener("message", e => {
+  if (!e.data || e.data.type !== "streamlit:render") return;
+  const a = e.data.args && e.data.args.state;
+  if (!a) return;
+  const first = !S.a;
+  S.a = a;
+  if (first) {
+    measure();
+    S.totals = a.players.map(p => p.total);
+    S.played = a.players[0].points.length;
+    S.phase = a.status === "playing" ? "intro" : "final";
+  } else if (a.players[0].points.length >= S.played) {
+    S.totals = a.players.map(p => p.total);                 // the stored scores, once the round is in
+    if (S.local && S.phase === "reveal" && a.players[0].points.length === S.played)
+      S.local = S.local.map((x, i) => Object.assign({}, x, {points: a.players[i].points[S.played - 1]}));
+  }
+  if (a.status !== "playing" && S.phase === "play") S.phase = "final";
+  render();
+});
+send("streamlit:componentReady", {apiVersion: 1});
+
+// ------------------------------------------------------------------------- scoring (the tables come from Python)
+function score(r, a) {
+  const p = r.points, parts = {};
+  if (S.a.form === 1) {
+    parts.colour = p.colour[a.colour]; parts.real = p.real[String(a.real)];
+  } else {
+    for (const q of QUESTIONS2) parts[q] = ["A", "B", "C", "D"].reduce((s, L) => s + p[q][L][String(a[q][L])], 0) / 4;
+  }
+  const vals = Object.values(parts);
+  const total = vals.reduce((x, y) => x + y, 0) / vals.length;
+  for (const k in parts) parts[k] = Math.round(parts[k] * 10) / 10;
+  return {points: Math.round(total * 10) / 10, parts};
+}
+
+// ------------------------------------------------------------------------- the game
+function startRound() {
+  const r = S.a.round;
+  if (!r) return;
+  S.r = r; S.phase = "play"; S.t0 = performance.now(); S.outline = true; S.local = null;
+  const n = players().length;
+  S.ans = Array.from({length: n}, () => S.a.form === 1 ? {colour: null, real: null}
+    : {colour_ok: {}, real_ok: {}, colour_rank: {}, real_rank: {}, hist: []});
+  S.done = Array(n).fill(false); S.ms = Array(n).fill(0);
+  render();
+}
+
+// form 2, as in the form: for each image, colour respected, looks real, then its rank for colour and for realism
+function step2(a) {
+  for (const q of QUESTIONS2) for (const L of "ABCD") if (!(L in a[q])) return {q, L};
+  return {q: null, L: null};
+}
+
+function input(p, act) {
+  const a = S.ans[p];
+  if (!a) return;
+  if (S.a.form === 1) {
+    if (act[0] === "colour") a.colour = act[1]; else a.real = act[1];
+    if (a.colour && a.real !== null && !S.done[p]) { S.done[p] = true; S.ms[p] = Math.round(performance.now() - S.t0); }
+  } else {
+    const st = step2(a);
+    if (act[0] === "undo") {
+      const h = a.hist.pop();
+      if (h) { delete a[h[0]][h[1]]; S.done[p] = false; }
+    } else if (st.q === "colour_ok" || st.q === "real_ok") {
+      if (act[0] === "yes" || act[0] === "no") { a[st.q][st.L] = act[0] === "yes" ? 1 : 0; a.hist.push([st.q, st.L]); }
+    } else if (st.q === "colour_rank" || st.q === "real_rank") {
+      if (act[0] === "rank") { a[st.q][st.L] = act[1]; a.hist.push([st.q, st.L]); }
+    }
+    if (step2(a).q === null && !S.done[p]) { S.done[p] = true; S.ms[p] = Math.round(performance.now() - S.t0); }
+  }
+  render();
+  clearTimeout(S.timer);
+  if (S.done.every(Boolean)) S.timer = setTimeout(submit, 450);
+}
+
+function post(ev) { setValue(Object.assign({}, ev, {seq: Date.now() * 1000 + Math.floor(Math.random() * 1000)})); }
+
+function submit() {
+  if (S.phase !== "play" || !S.done.every(Boolean)) return;
+  const answers = S.ans.map(a => S.a.form === 1 ? {colour: a.colour, real: a.real}
+    : {colour_ok: a.colour_ok, real_ok: a.real_ok, colour_rank: a.colour_rank, real_rank: a.real_rank});
+  S.local = answers.map(a => score(S.r, a));
+  S.local.forEach((x, i) => { S.totals[i] = Math.round((S.totals[i] + x.points) * 10) / 10; });
+  S.played += 1;
+  S.sent = {type: "round", item: S.r.item, answers, ms: S.ms.slice()};
+  S.phase = "reveal";
+  post(S.sent);
+  render();
+}
+
+const stored = () => S.a.players[0].points.length >= S.played;
+
+function next() {
+  const a = S.a;
+  if (S.phase === "intro") {
+    if (a.round && a.status === "playing") startRound(); else { S.phase = "final"; render(); }
+  } else if (S.phase === "reveal") {
+    if (a.error && S.sent && !stored()) { post(S.sent); render(); return; }
+    if (!stored()) return;
+    if (a.status !== "playing" || !a.round) { S.phase = "final"; render(); } else if (a.round.item !== S.r.item) startRound();
+  } else if (S.phase === "final") {
+    if (a.status !== "playing") post({type: "menu"});
+  }
+}
+
+function stop() {
+  if (S.phase === "final") return;
+  const now = Date.now();
+  if (now - S.escAt < 2500) { S.escAt = 0; post({type: "stop"}); return; }
+  S.escAt = now; render();
+  setTimeout(render, 2600);
+}
+
+function route(code) {
+  const maps = KEYS[S.a.form];
+  for (let p = 0; p < 2; p++) if (maps[p][code]) return [solo() ? 0 : p, maps[p][code]];
+  return null;
+}
+
+function onKey(e) {
+  if (!S.a || e.ctrlKey || e.metaKey || e.altKey) return;
+  const shared = SHARED[e.code], r = shared ? null : route(e.code);
+  if (!shared && !r) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.repeat) return;
+  if (shared === "outline") { S.outline = !S.outline; render(); return; }
+  if (shared === "next") { next(); return; }
+  if (shared === "stop") { stop(); return; }
+  if (S.phase === "play") input(r[0], r[1]);
+}
+window.addEventListener("keydown", onKey, true);
+// keys pressed while the page around the game has the focus reach the game too (same origin)
+try {
+  const pd = window.parent.document;
+  const relay = e => { if (!document.body.isConnected || !window.frameElement) { pd.removeEventListener("keydown", relay, true); return; } onKey(e); };
+  pd.addEventListener("keydown", relay, true);
+} catch (e) {}
+
+// ------------------------------------------------------------------------- drawing
+function img(src, cls) {
+  return `<div class="ib ${cls || ""}"><img src="${src}" alt="">` +
+    (S.outline && S.r.outline ? `<img class="ol" src="${S.r.outline}" alt="">` : "") + `</div>`;
+}
+const sw = c => `<span class="sw" style="background:${SW[c]}"></span>`;
+
+function header() {
+  const a = S.a, L = t();
+  const n = a.players.length;
+  const lead = n === 2 && S.totals[0] !== S.totals[1] ? (S.totals[0] > S.totals[1] ? 0 : 1) : -1;
+  const chips = a.players.map((p, i) => `<span class="chip ${pcls(i)}"><span class="badge ${pcls(i)}c">${mark(i)}</span>` +
+    `${pname(i)} <span class="pts">${S.totals[i].toFixed(0)}</span>${lead === i ? ' <span class="crown">♛</span>' : ""}</span>`).join("");
+  const no = Math.min(a.rounds_planned, S.phase === "play" ? S.played + 1 : Math.max(S.played, 1));
+  return `<div class="top"><div><div class="title">${esc(L.title)} · ${esc(L.form[a.form])}</div>` +
+    `<div class="muted">${fmt(L.round, {i: no, n: a.rounds_planned})}</div></div><div class="scores">${chips}</div></div>`;
+}
+
+function footer() {
+  const L = t();
+  return `<div class="hint">${L.outline} · ${S.escAt ? `<b class="err">${L.escAgain}</b>` : L.esc}</div>`;
+}
+
+function playerPanels(content, cls) {
+  return `<div class="status ${cls || ""}">` + players().map((p, i) =>
+    `<div class="pl ${pcls(i)}"><div class="who">${who(i)}</div>${content(i)}</div>`).join("") + `</div>`;
+}
+
+function play1() {
+  const L = t(), n = players().length;
+  const tiles = COLOURS.map(c => {
+    const sel = n === 1 && S.ans[0].colour === c ? " sel0" : "";
+    return `<div class="tile${sel}">${sw(c)}<span class="nm">${esc(L.colour[c])}</span>${caps(x => x[0] === "colour" && x[1] === c)}</div>`;
+  }).join("");
+  const real = [[1, L.yesReal], [0, L.noReal]].map(([v, txt]) => {
+    const sel = n === 1 && S.ans[0].real === v ? " sel0" : "";
+    return `<div class="tile${sel}"><span class="nm">${esc(txt)}</span>${caps(x => x[0] === "real" && x[1] === v)}</div>`;
+  }).join("");
+  const panels = playerPanels(i => {
+    const a = S.ans[i];
+    if (S.done[i]) return `<span class="ok">${L.done}</span>`;
+    return `<span class="tick ${a.colour ? "ok" : "wait"}">${a.colour ? "✓" : "…"} ${L.cdone}</span>` +
+      `<span class="tick ${a.real !== null ? "ok" : "wait"}">${a.real !== null ? "✓" : "…"} ${L.rdone}</span>`;
+  });
+  return `<div class="row main1"><div>${img(S.r.image)}</div><div class="side">` +
+    `<div class="q">1. ${esc(L.q1)}</div><div class="qh">${esc(L.q1h)}</div><div class="tiles">${tiles}</div>` +
+    `<div class="q" style="margin-top:10px">2. ${esc(L.q2)}</div><div class="tiles">${real}</div>${panels}${footer()}</div></div>`;
+}
+
+const qText = q => ({colour_ok: t().co, real_ok: t().ro, colour_rank: t().cr, real_rank: t().rr})[q];
+
+function play2() {
+  const L = t(), n = players().length;
+  const on = {A: [], B: [], C: [], D: []};
+  S.ans.forEach((a, i) => { const st = step2(a); if (st.L) on[st.L].push(i); });
+  const cards = ["A", "B", "C", "D"].map(Lt => {
+    const cls = on[Lt].map(i => " on" + (solo() ? 0 : i)).join("");
+    let extra = "";
+    if (n === 1) {                                         // alone, a player sees their own answers
+      const a = S.ans[0], bits = [];
+      if (Lt in a.colour_ok) bits.push(`${L.respected}: ${a.colour_ok[Lt] ? "✓" : "✗"}`);
+      if (Lt in a.real_ok) bits.push(`${L.realShort}: ${a.real_ok[Lt] ? "✓" : "✗"}`);
+      if (Lt in a.colour_rank) bits.push(`${L.parts.colour_rank}: ${a.colour_rank[Lt]}`);
+      if (Lt in a.real_rank) bits.push(`${L.parts.real_rank}: ${a.real_rank[Lt]}`);
+      extra = `<div class="ans muted">${bits.join(" · ")}</div>`;
+    }
+    return `<div class="card${cls}"><div class="lab">${Lt}</div>${img(S.r.images[Lt])}${extra}</div>`;
+  }).join("");
+  const panels = playerPanels(i => {
+    const a = S.ans[i];
+    if (S.done[i]) return `<span class="ok">${L.done}</span>`;
+    const st = step2(a);
+    const undo = a.hist.length ? `<div class="small muted">${caps2(i, x => x[0] === "undo")} ${L.undo}</div>` : "";
+    const keys = st.q.endsWith("_ok")
+      ? `${caps2(i, x => x[0] === "yes")} ${L.yes} &nbsp; ${caps2(i, x => x[0] === "no")} ${L.no}`
+      : [1, 2, 3, 4].map(v => `${caps2(i, x => x[0] === "rank" && x[1] === v)} ${v}`).join(" &nbsp;");
+    const k = QUESTIONS2.indexOf(st.q);
+    const dots = QUESTIONS2.map((q, j) => j < k ? "●" : j === k ? "◐" : "○").join("");
+    return `<div class="big"><b>${qText(st.q)}</b> → ${L.image} <b>${st.L}</b></div><div style="margin:4px 0">${keys}</div>` +
+      `${st.q.endsWith("_rank") ? `<div class="small muted">${L.ties}</div>` : ""}<div class="muted small">${dots}</div>${undo}`;
+  });
+  return `<div class="main2"><div><div class="muted">${L.request}</div><div class="req">“${esc(S.r.request)}”</div>` +
+    `<div class="small muted">${L.ref}</div>${img(S.r.images.ref, "ref")}${panels}${footer()}</div>` +
+    `<div class="cards">${cards}</div></div>`;
+}
+
+// the round's points only: a breakdown by question would tell a player which of their answers was typical
+function gains() {
+  return playerPanels(i => `<div class="gain ${pcls(i)}c">+${Math.round(S.local[i].points)}</div>`, "gains");
+}
+
+function scoreboard() {
+  const L = t(), n = players().length;
+  const top = Math.max(1, ...S.totals);
+  const rows = players().map((p, i) => `<div class="bar ${pcls(i)}"><div class="lb"><span class="${pcls(i)}c">${mark(i)}</span> ${pname(i)}</div>` +
+    `<div class="tr"><div class="fl" style="width:${S.totals[i] / top * 100}%"></div></div><div class="pc">${S.totals[i].toFixed(0)}</div></div>`).join("");
+  let lead = "";
+  if (n === 2) lead = S.totals[0] === S.totals[1] ? L.tie : fmt(L.lead, {name: pname(S.totals[0] > S.totals[1] ? 0 : 1)});
+  return `<div class="lead">${lead}</div><div class="sb">${rows}</div>`;
+}
+
+function waitLine() {
+  const L = t();
+  if (S.a.error && !stored()) return `<div class="err">${L.error}</div>`;
+  return stored() ? `<div class="go">${L.next}</div>` : `<div class="muted">${L.saving}</div>`;
+}
+
+// after a round: the points and the score only; nobody's answers
+function reveal() {
+  const side = `${waitLine()}${gains()}${scoreboard()}${footer()}`;
+  if (S.a.form === 1) return `<div class="row main1"><div>${img(S.r.image)}</div><div class="side">${side}</div></div>`;
+  const cards = ["A", "B", "C", "D"].map(Lt => `<div class="card"><div class="lab">${Lt}</div>${img(S.r.images[Lt])}</div>`).join("");
+  return `<div class="main2 reveal"><div><div class="muted">${t().request}</div><div class="req">“${esc(S.r.request)}”</div>${side}</div>` +
+    `<div class="cards">${cards}</div></div>`;
+}
+
+function keyboard(compact) {
+  const L = t(), n = players().length, form = S.a.form;
+  const own = {};
+  [0, 1].forEach(p => Object.entries(KEYS[form][p]).forEach(([c, act]) => { own[c] = {p: n === 1 ? 0 : p, act}; }));
+  const actLabel = act => act[0] === "colour" ? L.colour[act[1]].split(" /")[0] : act[0] === "real" ? (act[1] ? L.yes : L.no)
+    : act[0] === "yes" ? L.yes : act[0] === "no" ? L.no : act[0] === "rank" ? `${L.rank} ${act[1]}` : L.undo;
+  const en = S.a.lang === "en";
+  const sharedLabel = {Space: en ? "outline" : "contorno", Enter: en ? "next" : "avanti", Escape: en ? "end" : "fine"};
+  const rows = [
+    [["Escape", 1.2]],
+    [["Backquote", 1], ["Digit1", 1], ["Digit2", 1], ["Digit3", 1], ["Digit4", 1], ["Digit5", 1], ["Digit6", 1], ["Digit7", 1],
+     ["Digit8", 1], ["Digit9", 1], ["Digit0", 1], ["Minus", 1], ["Equal", 1], ["Backspace", 2]],
+    [["Tab", 1.5], ["KeyQ", 1], ["KeyW", 1], ["KeyE", 1], ["KeyR", 1], ["KeyT", 1], ["KeyY", 1], ["KeyU", 1], ["KeyI", 1], ["KeyO", 1],
+     ["KeyP", 1], ["BracketLeft", 1], ["BracketRight", 1], ["Enter", 1.5]],
+    [["CapsLock", 1.8], ["KeyA", 1], ["KeyS", 1], ["KeyD", 1], ["KeyF", 1], ["KeyG", 1], ["KeyH", 1], ["KeyJ", 1], ["KeyK", 1],
+     ["KeyL", 1], ["Semicolon", 1], ["Quote", 1], ["Backslash", 1], ["_", 1.2]],
+    [["ShiftLeft", 1.3], ["IntlBackslash", 1], ["KeyZ", 1], ["KeyX", 1], ["KeyC", 1], ["KeyV", 1], ["KeyB", 1], ["KeyN", 1], ["KeyM", 1],
+     ["Comma", 1], ["Period", 1], ["Slash", 1], ["ShiftRight", 2.7]],
+    [["_", 4], ["Space", 6.5], ["_", 4.5]]];
+  const u = compact ? 30 : 46, gap = compact ? 3 : 4;
+  const html = rows.map(r => `<div class="r">` + r.map(([c, w]) => {
+    const width = w * u + (w - 1) * gap;
+    if (c === "_") return `<div style="width:${width}px"></div>`;
+    let cls = "", sub = "", dot = "";
+    if (own[c]) {
+      cls = "p" + own[c].p; sub = actLabel(own[c].act);
+      if (own[c].act[0] === "colour") dot = `<span class="dot" style="background:${SW[own[c].act[1]]}"></span>`;
+    } else if (SHARED[c]) { cls = "sh"; sub = sharedLabel[c]; }
+    return `<div class="k ${cls}" style="width:${width}px">${dot}${esc(lab(c))}<span class="a">${esc(sub)}</span></div>`;
+  }).join("") + `</div>`).join("");
+  const legend = `<div class="legend">` + players().map((p, i) => `<span><span class="kc ${pcls(i)}">${mark(i)}</span> ${pname(i)}</span>`).join("") +
+    `<span><span class="kc">␣</span> ${L.shared}</span>${n === 1 ? `<span class="muted">${L.solo}</span>` : ""}</div>`;
+  return `${legend}<div class="kb${compact ? " compact" : ""}">${html}</div>`;
+}
+
+function summary() {
+  const L = t(), s = S.a.summary;
+  if (!s) return "";
+  const order = ["black", "gray", "white", "red", "brown", "yellow", "blue", "green", "beige"].filter(c => s[c]);
+  if (!order.length) return "";
+  if (S.a.form === 1) {
+    return `<h2>${esc(L.summary1)}</h2><div class="bars">` + order.map(req => {
+      const row = s[req], tot = Object.values(row).reduce((x, y) => x + y, 0);
+      const seg = COLOURS.filter(c => row[c]).sort((x, y) => row[y] - row[x]).map(c => {
+        const f = row[c] / tot, name = L.colour[c].split(" /")[0];
+        return `<div title="${esc(name)} ${Math.round(f * 100)}%" style="width:${f * 100}%;background:${SW[c]};color:${DARK_TEXT[c] ? "#111" : "#fff"}">` +
+          `${f >= 0.12 ? esc(name) + " " + Math.round(f * 100) + "%" : ""}</div>`;
+      }).join("");
+      return `<div class="bar"><div class="lb">${sw(req)} ${esc(L.asked)}: ${esc(L.colour[req].split(" /")[0])}</div><div class="stack">${seg}</div></div>`;
+    }).join("") + `</div>`;
+  }
+  return `<h2>${esc(L.summary2)}</h2><div class="bars">` + order.map(req => {
+    const f = s[req].yes / s[req].n;
+    return `<div class="bar"><div class="lb">${sw(req)} ${esc(L.asked)}: ${esc(L.colour[req].split(" /")[0])}</div>` +
+      `<div class="tr"><div class="fl" style="width:${f * 100}%"></div></div><div class="pc">${Math.round(f * 100)}%</div></div>`;
+  }).join("") + `</div>`;
+}
+
+function codes() {
+  const L = t();
+  return players().map((p, i) => `<div class="big">${who(i)}${p.new ? ` — <b>${L.newCode}</b>` : ""}</div>`).join("");
+}
+
+function intro() {
+  const L = t(), a = S.a;
+  const fresh = players().some(p => p.new) ? `<div class="note">${codes()}</div>` : `<div>${codes()}</div>`;
+  return `<h1>${esc(L.title)}</h1><div class="big">${esc(L.form[a.form])} · ${a.rounds_planned} ${esc(L.rounds)}</div>` +
+    `${fresh}<p style="max-width:62em">${esc(L.how)}</p><h3>${esc(L.keys)}</h3>${keyboard(false)}` +
+    `<div style="margin-top:10px"><button class="btn" id="startbtn">${esc(L.start)}</button> <span class="muted small">${esc(L.click)}</span></div>`;
+}
+
+function final() {
+  const L = t(), a = S.a, n = players().length;
+  const tot = a.players.map(p => p.total), pts = a.players.map(p => p.points);
+  let banner = a.status === "stopped" ? L.stopped : L.soloEnd;
+  if (n === 2 && pts[0].length) banner = tot[0] === tot[1] ? L.draw : fmt(L.win, {name: pname(tot[0] > tot[1] ? 0 : 1)});
+  const cards = playerPanels(i => {
+    const p = a.players[i];
+    const mean = p.points.length ? p.points.reduce((x, y) => x + y, 0) / p.points.length : 0;
+    return `<div class="gain ${pcls(i)}c">${p.total.toFixed(0)}</div><div class="parts">${L.total} · ${mean.toFixed(1)} ${L.mean} · ` +
+      `${p.points.length} ${L.rounds}</div><div style="margin-top:6px">${L.keepCode} <span class="code big">${esc(p.id)}</span></div>`;
+  });
+  const lb = a.leaderboard;
+  let board = `<div class="muted">${L.saving}</div>`;
+  if (lb) {
+    const rows = lb.top.map(r => `<tr class="${r.current ? "me" : ""}"><td>${r.rank}</td><td class="code">${esc(r.code)}</td><td>${r.mean.toFixed(1)}</td>` +
+      `<td>${r.rounds}</td><td>${esc(r.date)}</td></tr>`).join("");
+    const mine = lb.mine.map(r => fmt(L.rank, {name: esc(r.code), r: r.rank, n: lb.of})).join(" · ");
+    board = `<h2>${L.board}</h2><div class="muted small">${fmt(L.boardNote, {k: lb.min_rounds})}</div>` +
+      (rows ? `<table class="lb"><tr>${L.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table>` : `<div>${L.none}</div>`) +
+      `<div class="big" style="margin-top:8px">${mine || (pts[0].length ? L.short : "")}</div>`;
+  } else if (a.status !== "playing") board = `<div class="muted">${L.noStats}</div>`;
+  return `<h1><span class="trophy">🏆</span> ${banner}</h1>${cards}<div class="go">${L.menu}</div>${board}${summary()}`;
+}
+
+function render() {
+  if (!S.a) return;
+  const app = document.getElementById("app");
+  let html = "";
+  if (S.phase === "intro") html = intro();
+  else if (S.phase === "final") html = final();
+  else html = header() + (S.phase === "play" ? (S.a.form === 1 ? play1() : play2()) : reveal()) +
+    `<div style="margin-top:10px">${keyboard(true)}</div>`;
+  app.innerHTML = html;
+  const b = document.getElementById("startbtn");
+  if (b) b.onclick = () => { app.focus(); next(); };
+  fitHeight();
+}
+</script>
+</body>
+</html>

@@ -7,7 +7,14 @@ A short perception study in two forms, as a [Streamlit](https://streamlit.io) ap
 - **Form 2**: four edited versions of the same photograph side by side, with the request that produced them. Say for
   each one whether the colour was respected and whether it looks real, then rank the four for colour and for realism.
 
-You can stop at any time and continue later under the same name, on any device.
+Each participant gets a code of six letters and digits, given by the app; no name is asked. With the same code you
+can stop at any time and continue later, on any device.
+
+- **Competitive mode**: the same two forms as a game, alone or two players on one keyboard, in Italian or English.
+  The questions and the possible answers are those of the forms, and the answers are saved in the same way. Players
+  never see the others' answers. Every answer scores against those of earlier participants with a rule under which an
+  honest answer is the best strategy (a bounded peer truth serum: an answer scores more when it is more common for that
+  photograph than it is in general), and a leaderboard closes each game.
 
 Images are identified by opaque ids only. Answers are stored elsewhere; this repository holds none.
 

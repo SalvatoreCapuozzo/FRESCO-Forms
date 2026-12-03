@@ -1,0 +1,459 @@
+"""
+Competitive mode of the colour study: the same two forms, played as a game by one or two players on one keyboard.
+
+Its answers are meant to be the forms' answers, so the game changes how answers are entered and rewarded, never what is
+asked or what is stored:
+  - the same photographs, outlines, questions, answer choices and order (Italian or English); form 2 ranks are given per
+    image, ties allowed, as in the form;
+  - every answer is stored exactly as the forms store them, under the player's participant code;
+  - nothing shows anyone's answers during a game, neither the earlier participants' nor the other player's: only points
+    and the running score.
+
+Scoring. The questions have no right answer: they ask how people see a photograph. Points follow the peer truth serum
+(Radanovic, Faltings and Jurca, 2016, ACM Transactions on Intelligent Systems and Technology 7(4)): an answer is worth
+more the more often earlier participants gave it on this photograph COMPARED WITH how often it is given on any
+photograph. Answering what one honestly sees is then the best strategy, whereas plain agreement with the majority
+would reward guessing what others say (a common answer such as "gray" earns nothing for being common). With s the
+ratio of the two frequencies (both smoothed, so that a handful of participants do not decide alone), an answer scores
+100 * s / (1 + s): 50 when the photograph is no different from the others, more when the answer is typical of it, less
+when it is not. A round scores the mean of its answers. Speed earns nothing.
+
+The counts come from every answer in the private repository, forms and games alike, read again every five minutes, so
+the scores follow new answers without anything to publish. Games are kept in <answers path>/competitive/games.json:
+players (codes only), rounds, points, times, and the consent given at the start.
+
+Once a game has started, everything is done with the keyboard: Esc twice ends it, Enter on the last screen goes back
+to the menu.
+"""
+import base64
+import io
+import json
+import uuid
+from collections import Counter
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+import streamlit as st
+import streamlit.components.v1 as components
+from PIL import Image, ImageFilter
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+GAME = components.declare_component("game", path=str(ROOT / "game"))
+COLOURS = ["black", "gray", "white", "red", "brown", "yellow", "blue", "green", "beige", "orange", "other"]
+LETTERS = "ABCD"
+RANKS = "1234"
+ALPHA = 1.0                                   # weight of the overall frequency, in participants
+ROUNDS = {1: (5, 10, 20), 2: (2, 3, 5)}       # short, normal, long
+MIN_ROUNDS = {1: 5, 2: 2}                     # to enter the leaderboard
+FORM_KEY = {1: "form1", 2: "form2"}
+
+TEXT = {
+    "it": {
+        "title": "Modalità competitiva",
+        "intro": "Le stesse domande dei moduli, come una sfida, da soli o in due sulla stessa tastiera. Si gioca con la "
+                 "tastiera; il mouse serve solo qui.",
+        "language": "Lingua", "form": "Modulo",
+        "form1": "1 · Una foto alla volta: di che colore è la superficie? Sembra vera?",
+        "form2": "2 · Quattro modifiche della stessa foto a confronto, con la richiesta",
+        "players": "Giocatori", "two": "2 giocatori, sulla stessa tastiera", "one": "1 giocatore",
+        "player": "Giocatore {k}", "new": "Nuovo: riceve un codice", "have": "Ha già un codice",
+        "code": "Codice del giocatore {k} (6 caratteri)", "bad_code": "Un codice ha 6 lettere e cifre.",
+        "codes_note": "Le risposte sono salvate con un codice, mai con il nome. A fine partita annotate il codice per "
+                      "continuare un'altra volta.",
+        "length": "Durata", "short": "Breve", "normal": "Normale", "long": "Lunga",
+        "units": {1: "foto", 2: "richieste"},
+        "consent": "Iniziando la partita, i giocatori e l'adulto che li accompagna (genitore o insegnante) acconsentono "
+                   "all'uso delle risposte, in forma anonima, per la ricerca.",
+        "start": "Inizia", "back": "← Menu",
+        "same_codes": "I codici devono essere diversi.", "need_codes": "Scrivete il codice di ogni giocatore che ne ha già uno.",
+        "nothing_left": "Non ci sono più {u} nuove per questi codici.", "no_code": "Non è stato possibile creare un codice: riprovate.",
+    },
+    "en": {
+        "title": "Competitive mode",
+        "intro": "The same questions as the forms, as a challenge, alone or two players on the same keyboard. You play "
+                 "with the keyboard; the mouse is needed only here.",
+        "language": "Language", "form": "Form",
+        "form1": "1 · One photograph at a time: what colour is the surface? Does it look real?",
+        "form2": "2 · Four edits of the same photograph side by side, with the request",
+        "players": "Players", "two": "2 players, on the same keyboard", "one": "1 player",
+        "player": "Player {k}", "new": "New: gets a code", "have": "Already has a code",
+        "code": "Player {k}'s code (6 characters)", "bad_code": "A code has 6 letters and digits.",
+        "codes_note": "Answers are saved under a code, never under a name. Note the code at the end of the game to "
+                      "continue another time.",
+        "length": "Length", "short": "Short", "normal": "Normal", "long": "Long",
+        "units": {1: "photographs", 2: "requests"},
+        "consent": "By starting the game, the players and the adult with them (parent or teacher) agree that the answers "
+                   "are used anonymously for research.",
+        "start": "Start", "back": "← Menu",
+        "same_codes": "The codes must differ.", "need_codes": "Type the code of every player who already has one.",
+        "nothing_left": "There are no new {u} left for these codes.", "no_code": "No code could be made: try again.",
+    },
+}
+
+
+# ------------------------------------------------------------------------------------------------------------ data
+@st.cache_data
+def requests_it():
+    return json.loads((DATA / "requests_it.json").read_text(encoding="utf-8"))
+
+
+@st.cache_data(max_entries=64)
+def image_uri(name):
+    return "data:image/jpeg;base64," + base64.b64encode((DATA / "img" / name).read_bytes()).decode("ascii")
+
+
+@st.cache_data(max_entries=64)
+def outline_uri(image, mask):
+    """The outline of the forms (the same edge and the same black-and-white dashes) as a transparent layer over the
+    photograph, so that it can be shown and hidden without sending the photograph twice."""
+    size = Image.open(DATA / "img" / image).size
+    m = Image.open(DATA / "mask" / mask).convert("L")
+    if m.size != size:
+        m = m.resize(size, Image.NEAREST)
+    edge = (np.asarray(m.filter(ImageFilter.MaxFilter(5))) > 127) & ~(np.asarray(m.filter(ImageFilter.MinFilter(3))) > 127)
+    a = np.zeros((size[1], size[0], 4), dtype=np.uint8)
+    ys, xs = np.nonzero(edge)
+    dash = ((xs + ys) // 6) % 2 == 0
+    a[ys[dash], xs[dash]] = (255, 255, 255, 255)
+    a[ys[~dash], xs[~dash]] = (0, 0, 0, 255)
+    buf = io.BytesIO()
+    Image.fromarray(a, "RGBA").save(buf, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+# ----------------------------------------------------------------------------------- what people answered so far
+def crowd_from(files):
+    """Counts of every stored answer ({path under the answers folder: bytes}), for the scores and the closing summary.
+    meta/requested.json (private) gives the requested colour of the edited photographs, for the summary only."""
+    meta = json.loads(files.get("meta/requested.json") or b"{}")
+    req1, req2 = meta.get("form1", {}), meta.get("form2", {})
+    f1, f2, who1, who2 = {}, {}, set(), set()
+    tot_c, tot_r, yes = Counter(), Counter(), Counter()
+    rank_tot = {"colour_rank": Counter(), "real_rank": Counter()}
+    named, respected = {}, {}
+    for rel, body in files.items():
+        parts = rel.split("/")
+        if len(parts) != 3 or parts[0] not in ("form1", "form2"):
+            continue
+        try:
+            r = json.loads(body)
+        except ValueError:
+            continue
+        if parts[0] == "form1":
+            tid = r.get("trial")
+            if not tid or r.get("colour") not in COLOURS or r.get("real") not in (0, 1):
+                continue
+            who1.add(parts[1])
+            c = f1.setdefault(tid, {"n": 0, "colour": {}, "real": {"1": 0, "0": 0}})
+            c["n"] += 1
+            c["colour"][r["colour"]] = c["colour"].get(r["colour"], 0) + 1
+            c["real"][str(r["real"])] += 1
+            tot_c[r["colour"]] += 1
+            tot_r[str(r["real"])] += 1
+            if tid in req1:
+                named.setdefault(req1[tid], Counter())[r["colour"]] += 1
+        else:
+            eid, a = r.get("edit"), r.get("answers") or {}
+            if not eid or sorted(a) != list(LETTERS):
+                continue
+            who2.add(parts[1])
+            e = f2.setdefault(eid, {"n": 0, "colour_ok": dict.fromkeys(LETTERS, 0), "real_ok": dict.fromkeys(LETTERS, 0),
+                                    "colour_rank": {L: {} for L in LETTERS}, "real_rank": {L: {} for L in LETTERS}})
+            e["n"] += 1
+            for L, x in a.items():
+                for q in ("colour_ok", "real_ok"):
+                    e[q][L] += int(x[q])
+                    yes[q] += int(x[q])
+                for q in ("colour_rank", "real_rank"):
+                    v = str(x[q])
+                    e[q][L][v] = e[q][L].get(v, 0) + 1
+                    rank_tot[q][v] += 1
+                yes["n"] += 1
+            if eid in req2:
+                s = respected.setdefault(req2[eid], {"yes": 0, "n": 0})
+                s["yes"] += sum(int(x["colour_ok"]) for x in a.values())
+                s["n"] += len(a)
+    n1, n2 = sum(tot_c.values()), yes["n"]
+    return {"participants": {"form1": len(who1), "form2": len(who2)},
+            "form1": {"prior_colour": {k: (tot_c[k] + 0.5) / (n1 + 0.5 * len(COLOURS)) for k in COLOURS},
+                      "prior_real": (tot_r["1"] + 0.5) / (n1 + 1), "trials": f1},
+            "form2": {"prior_yes": {q: (yes[q] + 0.5) / (n2 + 1) for q in ("colour_ok", "real_ok")},
+                      "prior_rank": {q: {v: (rank_tot[q][v] + 0.5) / (n2 + 2) for v in RANKS}
+                                     for q in ("colour_rank", "real_rank")}, "edits": f2},
+            "summary": {"form1": {k: dict(v) for k, v in named.items()}, "form2": respected}}
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _crowd(_store, key):
+    return crowd_from(_store.snapshot())
+
+
+def crowd(ctx):
+    s = ctx.store()
+    return _crowd(s, s.key)
+
+
+# --------------------------------------------------------------------------------------------------------- scoring
+def points(count, n, prior):
+    """Peer truth serum, bounded: s = (share on this item, smoothed) / (share on all items); 100 * s / (1 + s)."""
+    s = ((count + ALPHA * prior) / (n + ALPHA)) / prior
+    return int(round(100 * s / (1 + s)))
+
+
+def table_f1(c, tid):
+    p = c["form1"]
+    t = p["trials"].get(tid, {"n": 0, "colour": {}, "real": {"1": 0, "0": 0}})
+    yes = p["prior_real"]
+    return {"colour": {k: points(t["colour"].get(k, 0), t["n"], p["prior_colour"][k]) for k in COLOURS},
+            "real": {"1": points(t["real"].get("1", 0), t["n"], yes), "0": points(t["real"].get("0", 0), t["n"], 1 - yes)}}
+
+
+def table_f2(c, eid):
+    p = c["form2"]
+    e = p["edits"].get(eid, {"n": 0, "colour_ok": dict.fromkeys(LETTERS, 0), "real_ok": dict.fromkeys(LETTERS, 0),
+                             "colour_rank": {L: {} for L in LETTERS}, "real_rank": {L: {} for L in LETTERS}})
+    n, out = e["n"], {}
+    for q in ("colour_ok", "real_ok"):
+        y = p["prior_yes"][q]
+        out[q] = {L: {"1": points(e[q][L], n, y), "0": points(n - e[q][L], n, 1 - y)} for L in LETTERS}
+    for q in ("colour_rank", "real_rank"):
+        out[q] = {L: {v: points(e[q][L].get(v, 0), n, p["prior_rank"][q][v]) for v in RANKS} for L in LETTERS}
+    return out
+
+
+def score(form, table, a):
+    """The points of one player's round, and of its parts (the mean of each question's answers)."""
+    if form == 1:
+        parts = {"colour": table["colour"][a["colour"]], "real": table["real"][str(a["real"])]}
+    else:
+        parts = {q: float(np.mean([table[q][L][str(a[q][L])] for L in LETTERS]))
+                 for q in ("colour_ok", "real_ok", "colour_rank", "real_rank")}
+    return round(float(np.mean(list(parts.values()))), 1), {k: round(v, 1) for k, v in parts.items()}
+
+
+# ---------------------------------------------------------------------------------------------------------- rounds
+def items(ctx, form):
+    return [t["id"] for t in ctx.load("form1.json")["trials"]] if form == 1 else \
+        [e["id"] for e in ctx.load("form2.json")["edits"]]
+
+
+def next_item(ctx, g):
+    played = set(g["items"])
+    for i in items(ctx, g["form"]):
+        if i not in played and all(i not in ctx.done_set(FORM_KEY[g["form"]], p["id"]) for p in g["players"]):
+            return i
+    return None
+
+
+def begin_round(ctx, g):
+    """Choose the next item and fix its points table, so that the browser and the stored score agree."""
+    g["current"] = next_item(ctx, g) if len(g["items"]) < g["rounds_planned"] else None
+    if g["current"] is not None:
+        c = crowd(ctx)
+        g["table"] = table_f1(c, g["current"]) if g["form"] == 1 else table_f2(c, g["current"])
+
+
+def payload(ctx, g):
+    """What the browser needs for the current round: the images and the points table, no one's answers."""
+    i = g["current"]
+    if i is None:
+        return None
+    if g["form"] == 1:
+        t = next(t for t in ctx.load("form1.json")["trials"] if t["id"] == i)
+        return {"item": i, "image": image_uri(t["image"]), "outline": outline_uri(t["image"], t["mask"]),
+                "points": g["table"]}
+    e = next(e for e in ctx.load("form2.json")["edits"] if e["id"] == i)
+    return {"item": i, "request": requests_it()[i] if g["lang"] == "it" else e["request"],
+            "images": {k: image_uri(v) for k, v in e["images"].items()},
+            "outline": outline_uri(e["images"]["ref"], e["mask"]), "points": g["table"]}
+
+
+def valid(form, a):
+    try:
+        if form == 1:
+            return a["colour"] in COLOURS and a["real"] in (0, 1)
+        return all(sorted(a[q]) == list(LETTERS) and all(a[q][L] in (0, 1) for L in LETTERS)
+                   for q in ("colour_ok", "real_ok")) and \
+            all(sorted(a[q]) == list(LETTERS) and all(a[q][L] in (1, 2, 3, 4) for L in LETTERS)
+                for q in ("colour_rank", "real_rank"))
+    except (KeyError, TypeError):
+        return False
+
+
+def record(form, item, a, ms, utc):
+    """One answer exactly as the forms store it."""
+    if form == 1:
+        return {"trial": item, "colour": a["colour"], "real": int(a["real"]), "ms": int(ms), "utc": utc}
+    return {"edit": item, "answers": {L: {"colour_ok": int(a["colour_ok"][L]), "real_ok": int(a["real_ok"][L]),
+                                          "colour_rank": int(a["colour_rank"][L]), "real_rank": int(a["real_rank"][L])}
+                                      for L in LETTERS},
+            "ms": int(ms), "utc": utc}
+
+
+# ---------------------------------------------------------------------------------------------------- statistics
+def game_record(g):
+    return {"id": g["id"], "form": g["form"], "mode": "duo" if len(g["players"]) == 2 else "solo", "lang": g["lang"],
+            "start_utc": g["start_utc"], "updated_utc": g["updated_utc"], "status": g["status"],
+            "consent": g["consent"], "scoring": "peer truth serum, 100*s/(1+s)", "rounds_planned": g["rounds_planned"],
+            "items": g["items"],
+            "players": [{"id": p["id"], "new": p["new"], "points": p["points"], "parts": p["parts"], "ms": p["ms"],
+                         "total": round(sum(p["points"]), 1),
+                         "mean": round(float(np.mean(p["points"])), 1) if p["points"] else None}
+                        for p in g["players"]]}
+
+
+def keep(ctx, g):
+    """Upsert this game in games.json; returns every game, for the leaderboard (None if the store failed)."""
+    def put(data):
+        return {"definition": "competitive mode of the colour study: one record per game; players by participant code; "
+                              "the answers themselves are stored as the forms store them",
+                "games": [x for x in data.get("games", []) if x["id"] != g["id"]] + [game_record(g)]}
+    try:
+        return ctx.store().update_json("competitive/games.json", put)["games"]
+    except Exception as e:                                  # the statistics never stop the game
+        g["stats_error"] = type(e).__name__
+        return None
+
+
+def leaderboard(g, games):
+    form, rows = g["form"], []
+    for x in games or []:
+        if x["form"] != form:
+            continue
+        for p in x["players"]:
+            if len(p["points"]) >= MIN_ROUNDS[form] and p.get("id"):
+                rows.append({"code": p["id"].upper(), "mean": p["mean"], "rounds": len(p["points"]),
+                             "date": x["updated_utc"][:10], "current": x["id"] == g["id"]})
+    rows.sort(key=lambda r: (-r["mean"], -r["rounds"], r["date"]))
+    for k, r in enumerate(rows, 1):
+        r["rank"] = k
+    return {"top": rows[:10], "mine": [r for r in rows if r["current"]], "of": len(rows), "min_rounds": MIN_ROUNDS[form]}
+
+
+# ----------------------------------------------------------------------------------------------------------- events
+def on_event(ctx):
+    g = st.session_state.get("game")
+    if not g:
+        return
+    v = st.session_state.get(f"game_{g['id']}")
+    if not isinstance(v, dict) or v.get("seq", 0) <= g["seq"]:
+        return
+    g["seq"] = v["seq"]
+    kind = v.get("type")
+    if kind == "menu":
+        st.session_state.pop("game", None)
+        ctx.go("menu")
+        return
+    if kind == "stop":
+        finish(ctx, g, "stopped")
+        return
+    if kind != "round" or v.get("item") != g["current"] or g["status"] != "playing":
+        return
+    answers, ms = v.get("answers") or [], v.get("ms") or []
+    if len(answers) != len(g["players"]) or not all(valid(g["form"], a) for a in answers):
+        g["error"] = "invalid"
+        return
+    item, utc = g["current"], ctx.now()
+    try:
+        for p, a, t in zip(g["players"], answers, ms):
+            ctx.store().save(FORM_KEY[g["form"]], p["id"], item, record(g["form"], item, a, t, utc))
+            ctx.done_set(FORM_KEY[g["form"]], p["id"]).add(item)
+    except Exception as e:
+        g["error"] = type(e).__name__                       # the browser sends the round again
+        return
+    g["error"] = None
+    for p, a, t in zip(g["players"], answers, ms):
+        pts, parts = score(g["form"], g["table"], a)
+        p["points"].append(pts)
+        p["parts"].append(parts)
+        p["ms"].append(int(t))
+    g["items"].append(item)
+    g["updated_utc"] = utc
+    begin_round(ctx, g)
+    if g["current"] is None:
+        finish(ctx, g, "finished")
+    else:
+        keep(ctx, g)
+
+
+def finish(ctx, g, status):
+    g["status"], g["current"], g["updated_utc"] = status, None, ctx.now()
+    games = keep(ctx, g) if g["items"] else None
+    g["leaderboard"] = leaderboard(g, games)
+    g["summary"] = crowd(ctx)["summary"][FORM_KEY[g["form"]]]
+
+
+# ------------------------------------------------------------------------------------------------------------ pages
+def setup_page(ctx):
+    lang = st.session_state.get("comp_lang", "it")
+    T = TEXT[lang]
+    st.button(T["back"], key="comp_back", on_click=ctx.go, args=("menu",))
+    st.title(T["title"])
+    st.write(T["intro"])
+    lang = st.radio(T["language"], ["it", "en"], format_func={"it": "Italiano", "en": "English"}.get, horizontal=True,
+                    key="comp_lang")
+    T = TEXT[lang]
+    form = st.radio(T["form"], [1, 2], format_func=lambda f: T[f"form{f}"], key="comp_form")
+    n = st.radio(T["players"], [2, 1], format_func=lambda k: T["two"] if k == 2 else T["one"], horizontal=True,
+                 key="comp_players")
+    players, problem = [], None
+    for k, col in enumerate(st.columns(n), 1):
+        with col:
+            st.markdown(f"**{T['player'].format(k=k)}**")
+            has = st.radio(T["player"].format(k=k), ["new", "have"], format_func=lambda x: T[x], key=f"comp_has{k}",
+                           label_visibility="collapsed")
+            code = None
+            if has == "have":
+                typed = st.text_input(T["code"].format(k=k), max_chars=9, key=f"comp_code{k}", placeholder="K3X9Q2")
+                code = ctx.norm_id(typed)
+                if typed and not ctx.valid_id(code):
+                    st.caption(T["bad_code"])
+                if not ctx.valid_id(code):
+                    problem = T["need_codes"]
+            players.append(code)
+    known = [c for c in players if c]
+    if len(set(known)) < len(known):
+        problem = T["same_codes"]
+    st.caption(T["codes_note"])
+    rounds = st.radio(T["length"], list(ROUNDS[form]), index=1, horizontal=True, key=f"comp_rounds{form}",
+                      format_func=lambda r: f"{T[('short', 'normal', 'long')[ROUNDS[form].index(r)]]} "
+                                            f"({r} {T['units'][form]})")
+    st.info(T["consent"])
+    if st.button(T["start"], type="primary", disabled=problem is not None, key="comp_start"):
+        try:
+            ids = [c or ctx.new_id() for c in players]
+        except Exception:
+            st.error(T["no_code"])
+            return
+        g = {"id": uuid.uuid4().hex[:12], "form": form, "lang": lang, "rounds_planned": rounds, "seq": 0,
+             "players": [{"id": c, "new": players[k] is None, "points": [], "parts": [], "ms": []} for k, c in enumerate(ids)],
+             "items": [], "status": "playing", "start_utc": ctx.now(), "updated_utc": ctx.now(), "error": None,
+             "leaderboard": None, "summary": None,
+             "consent": {"given": "at the start of the game, by the players with an accompanying adult (parent or "
+                                  "teacher)", "text": T["consent"], "utc": ctx.now()}}
+        begin_round(ctx, g)
+        if g["current"] is None:
+            st.error(T["nothing_left"].format(u=T["units"][form]))
+            return
+        st.session_state.game = g
+        ctx.go("competitive")
+        st.rerun()
+    elif problem:
+        st.caption(problem)
+
+
+def game_page(ctx):
+    g = st.session_state.get("game")
+    if not g:
+        ctx.go("menu")
+        st.rerun()
+    st.markdown("<style>[data-stale='true']{opacity:1 !important;transition:none !important}</style>",
+                unsafe_allow_html=True)                    # no fading while a round is being stored
+    GAME(key=f"game_{g['id']}", on_change=partial(on_event, ctx), default=None,
+         state={"lang": g["lang"], "form": g["form"], "status": g["status"], "error": g["error"],
+                "rounds_planned": g["rounds_planned"],
+                "players": [{"id": p["id"].upper(), "new": p["new"], "total": round(sum(p["points"]), 1),
+                             "points": p["points"]} for p in g["players"]],
+                "round": payload(ctx, g), "leaderboard": g["leaderboard"], "summary": g["summary"]})
