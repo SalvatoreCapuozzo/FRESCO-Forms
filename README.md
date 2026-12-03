@@ -11,7 +11,8 @@ Each participant gets a code of six letters and digits, given by the app; no nam
 can stop at any time and continue later, on any device.
 
 - **Competitive mode**: the same two forms as a game, alone or two players on one keyboard, in Italian or English.
-  The questions and the possible answers are those of the forms, and the answers are saved in the same way. Players
+  The questions and the possible answers are those of the forms, asked one step at a time (form 2's ranks by choosing
+  the best, the second and the third image), and the answers are saved in the same way. Players
   never see the others' answers. Every answer scores against those of earlier participants with a rule under which an
   honest answer is the best strategy (a bounded peer truth serum: an answer scores more when it is more common for that
   photograph than it is in general), and a leaderboard opens and closes each game.

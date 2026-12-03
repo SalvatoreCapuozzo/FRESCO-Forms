@@ -3,8 +3,10 @@ Competitive mode of the colour study: the same two forms, played as a game by on
 
 Its answers are meant to be the forms' answers, so the game changes how answers are entered and rewarded, never what is
 asked or what is stored:
-  - the same photographs, outlines, questions and answer choices (Italian or English); form 2 ranks are given per
-    image, ties allowed, as in the form;
+  - the same photographs, outlines, questions and answer choices (Italian or English), asked one step at a time, every
+    player on the same step: form 1, the colour, then whether the surface looks real; form 2, each image in turn
+    (colour respected, then looks real), then the best, the second and the third image for colour, then for realism
+    (the image left over is fourth). As in the forms, no two images share a rank;
   - every answer is stored exactly as the forms store them, under the player's participant code;
   - games add up to whole forms (P-30: only a complete form enters the results). Every game continues where each
     player's code stopped, in the forms' order: each round is the first item that no player of the game has answered,
@@ -28,12 +30,13 @@ The counts come from every answer in the private repository, forms and games ali
 the scores follow new answers without anything to publish. Games are kept in <answers path>/competitive/games.json:
 players (codes only), rounds, points, times, and the consent given at the start.
 
-Once a game has started, everything is done with the keyboard: Esc twice ends it, Enter on the last screen goes back
-to the menu.
+Once a game has started, everything is done with the keyboard: after each round a one-second bar, then the next round
+by itself; Esc twice ends the game, Enter on the last screen goes back to the menu. One player uses the left keys.
 """
 import base64
 import io
 import json
+import re
 import uuid
 from collections import Counter
 from functools import partial
@@ -79,6 +82,10 @@ TEXT = {
         "start": "Inizia", "back": "← Menu",
         "same_codes": "I codici devono essere diversi.", "need_codes": "Scrivete il codice di ogni giocatore che ne ha già uno.",
         "nothing_left": "Questi codici hanno già completato il modulo: scegliete l'altro.", "no_code": "Non è stato possibile creare un codice: riprovate.",
+        "board_btn": "🏆 Classifica", "board_title": "Classifica delle migliori partite", "form_tab": "Modulo {f}",
+        "board_note": "Media dei punti per round, partite di almeno {k} round. ✓ = modulo completato.",
+        "board_none": "Nessuna partita in classifica per ora.", "board_na": "La classifica non è disponibile in questo momento.",
+        "cols": ["#", "Codice", "Media", "Round", "Data"],
     },
     "en": {
         "title": "Competitive mode",
@@ -102,11 +109,25 @@ TEXT = {
         "start": "Start", "back": "← Menu",
         "same_codes": "The codes must differ.", "need_codes": "Type the code of every player who already has one.",
         "nothing_left": "These codes have already completed the form: choose the other one.", "no_code": "No code could be made: try again.",
+        "board_btn": "🏆 Leaderboard", "board_title": "Leaderboard of the best games", "form_tab": "Form {f}",
+        "board_note": "Mean points per round, games of at least {k} rounds. ✓ = form complete.",
+        "board_none": "No game on the leaderboard yet.", "board_na": "The leaderboard is not available right now.",
+        "cols": ["#", "Code", "Mean", "Rounds", "Date"],
     },
 }
 
 
 # ------------------------------------------------------------------------------------------------------------ data
+REQ_COLOUR = {"black": "black", "gray": "gr[ae]y", "white": "white", "red": "red", "brown": "brown", "yellow": "yellow",
+              "blue": "blue", "green": "green", "beige": "beige", "orange": "orange"}
+
+
+def request_colour(text):
+    """The colour a form-2 request names (each of the 54 names exactly one), or None."""
+    hits = [c for c, p in REQ_COLOUR.items() if re.search(rf"\b(?:{p})\b", text, re.I)]
+    return hits[0] if len(hits) == 1 else None
+
+
 @st.cache_data
 def requests_it():
     return json.loads((DATA / "requests_it.json").read_text(encoding="utf-8"))
@@ -296,7 +317,7 @@ def payload(ctx, g):
                 "points": g["table"], "replay": replay}
     e = next(e for e in ctx.load("form2.json")["edits"] if e["id"] == i)
     return {"item": i, "request": requests_it()[i] if g["lang"] == "it" else e["request"],
-            "images": {k: image_uri(v) for k, v in e["images"].items()},
+            "colour": request_colour(e["request"]), "images": {k: image_uri(v) for k, v in e["images"].items()},
             "outline": outline_uri(e["images"]["ref"], e["mask"]), "points": g["table"], "replay": replay}
 
 
@@ -306,8 +327,8 @@ def valid(form, a):
             return a["colour"] in COLOURS and a["real"] in (0, 1)
         return all(sorted(a[q]) == list(LETTERS) and all(a[q][L] in (0, 1) for L in LETTERS)
                    for q in ("colour_ok", "real_ok")) and \
-            all(sorted(a[q]) == list(LETTERS) and all(a[q][L] in (1, 2, 3, 4) for L in LETTERS)
-                for q in ("colour_rank", "real_rank"))
+            all(sorted(a[q]) == list(LETTERS) and sorted(a[q][L] for L in LETTERS) == [1, 2, 3, 4]
+                for q in ("colour_rank", "real_rank"))           # each rank to one image: no ties
     except (KeyError, TypeError):
         return False
 
@@ -448,6 +469,35 @@ def finish(ctx, g, status):
 
 
 # ------------------------------------------------------------------------------------------------------------ pages
+def board_markdown(ctx, form, T):
+    lb = board_start(ctx, {"id": None, "form": form, "players": []})
+    if lb is None:
+        return T["board_na"]
+    note = T["board_note"].format(k=lb["min_rounds"])
+    if not lb["top"]:
+        return f"{note}\n\n{T['board_none']}"
+    rows = [f"| {r['rank']} | `{r['code']}`{' ✓' if r['complete'] else ''} | {r['mean']:.1f} | {r['rounds']} | {r['date']} |"
+            for r in lb["top"]]
+    return "\n".join([note, "", "| " + " | ".join(T["cols"]) + " |", "|" + "---|" * len(T["cols"])] + rows)
+
+
+_DIALOGS = {}
+
+
+def board_dialog(lang):
+    """The leaderboards of both forms in a window, one per language (a dialog's title is fixed when it is made)."""
+    if lang not in _DIALOGS:
+        T = TEXT[lang]
+
+        @st.dialog(T["board_title"], width="large")
+        def show(ctx):
+            for f, tab in zip((1, 2), st.tabs([T["form_tab"].format(f=1), T["form_tab"].format(f=2)])):
+                with tab:
+                    st.markdown(board_markdown(ctx, f, T))
+        _DIALOGS[lang] = show
+    return _DIALOGS[lang]
+
+
 def setup_page(ctx):
     lang = st.session_state.get("comp_lang", "it")
     T = TEXT[lang]
@@ -457,6 +507,8 @@ def setup_page(ctx):
     lang = st.radio(T["language"], ["it", "en"], format_func={"it": "Italiano", "en": "English"}.get, horizontal=True,
                     key="comp_lang")
     T = TEXT[lang]
+    if st.button(T["board_btn"], key="comp_board"):
+        board_dialog(lang)(ctx)
     form = st.radio(T["form"], [1, 2], format_func=lambda f: T[f"form{f}"], key="comp_form")
     n = st.radio(T["players"], [2, 1], format_func=lambda k: T["two"] if k == 2 else T["one"], horizontal=True,
                  key="comp_players")

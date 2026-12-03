@@ -281,13 +281,19 @@ def submit1(tid, t0):
                                "ms": int((time.time() - t0) * 1000), "utc": now()})
 
 
+def tied(answers):
+    """True if two images share a rank for colour or for realism: each rank goes to one image only."""
+    rows = list(answers)
+    return any(sorted(int(x[q]) for x in rows) != list(range(1, len(rows) + 1)) for q in ("colour_rank", "real_rank"))
+
+
 def submit2(eid, letters, t0):
     s = st.session_state
     a = {L: {f: s.get(f"{p}_{eid}_{L}") for f, p in (("colour_ok", "co"), ("real_ok", "ro"), ("colour_rank", "cr"),
                                                        ("real_rank", "rr"))} for L in letters}
-    if any(v is None for x in a.values() for v in x.values()):
+    if any(v is None for x in a.values() for v in x.values()) or tied(a.values()):
         return
-    clean = {L: {"colour_ok": int(x["colour_ok"] == "Yes"), "real_ok": int(x["real_ok"] == "Yes"),
+    clean ={L: {"colour_ok": int(x["colour_ok"] == "Yes"), "real_ok": int(x["real_ok"] == "Yes"),
                  "colour_rank": int(x["colour_rank"]), "real_rank": int(x["real_rank"])} for L, x in a.items()}
     save("form2", s.who, eid, {"edit": eid, "answers": clean, "ms": int((time.time() - t0) * 1000), "utc": now()})
 
@@ -415,7 +421,8 @@ def form2():
     st.markdown("#### Request")
     st.markdown(f"<div style='font-size:1.35rem;color:#fdd663'>“{e['request']}”</div>", unsafe_allow_html=True)
     st.caption("The unedited photograph, with the surface to edit outlined. Hover over an image and use its expand "
-               "button to enlarge it. Ranks: 1 = best, 4 = worst; ties are allowed.")
+               "button to enlarge it. Ranks: 1 = best, 4 = worst; each rank goes to one image only, so no two images "
+               "share a rank.")
     outlined = st.toggle("Show the outlines", value=True, key=f"ol_{e['id']}")
     _, mid, _ = st.columns([1, 2, 1])
     with mid:
@@ -434,8 +441,14 @@ def form2():
                                        ("Rank for realism (1 = best, 4 = worst)", RANKS, "rr")):
                     if st.radio(label, opts, index=None, horizontal=True, key=f"{p}_{k}") is None:
                         complete = False
+    for p, what in (("cr", "colour"), ("rr", "realism")):
+        got = [st.session_state.get(f"{p}_{e['id']}_{L}") for L in letters]
+        if None not in got and sorted(got) != list(range(1, len(letters) + 1)):
+            complete = False
+            st.warning(f"Ranks for {what}: give 1, 2, 3 and 4 to different images, as no two images may share a rank "
+                       f"(now: {', '.join(f'{L} {v}' for L, v in zip(letters, got))}).")
     if not complete:
-        st.caption("Answer the four questions for every image to continue.")
+        st.caption("Answer the four questions for every image, with each rank given once, to continue.")
     show_error()
     st.button("Next", type="primary", disabled=not complete, key=f"next_{e['id']}", on_click=submit2,
               args=(e["id"], letters, t0))

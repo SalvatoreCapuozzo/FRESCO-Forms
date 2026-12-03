@@ -91,6 +91,16 @@ table.lb tr.me{background:#3c3d40;font-weight:800}
 .trophy{color:var(--accent)}
 .pg{height:10px;background:#1b1c1e;border-radius:5px;overflow:hidden;margin:5px 0 2px;max-width:420px}
 .pg div{height:100%}
+.steps{display:flex;gap:4px;margin:4px 0 10px;max-width:520px}
+.steps div{flex:1;height:9px;border-radius:5px;background:#1b1c1e;border:1px solid var(--line)}
+.steps div.d{background:var(--muted);border-color:var(--muted)} .steps div.c{background:var(--accent);border-color:var(--accent)}
+.auto{height:12px;background:#1b1c1e;border-radius:6px;overflow:hidden;margin:10px 0;max-width:520px}
+.auto div{height:100%;width:0;background:var(--accent);animation:fill 1s linear forwards}
+@keyframes fill{from{width:0}to{width:100%}}
+.rqc{display:inline-block;padding:0 .45em;margin:0 .1em;border-radius:6px;border:2px solid rgba(255,255,255,.75);line-height:1.35}
+.card.one .ib img{max-height:calc(var(--H)*.62)}
+.card.used{opacity:.4} .card.sel{border-color:var(--p0)}
+.qa{margin:5px 0} .qa.cur{font-weight:800}
 </style>
 </head>
 <body>
@@ -124,13 +134,15 @@ const T = {
     q2: "Sembra una superficie vera di questa foto?", yesReal: "Sì, sembra vera", noReal: "No, sembra modificata o finta",
     request: "Richiesta", ref: "La foto com'era, con la superficie da cambiare contornata",
     co: "Il colore richiesto è rispettato?", ro: "Sembra vera?",
-    cr: "Posizione per il colore (1 = migliore, 4 = peggiore)", rr: "Posizione per il realismo (1 = migliore, 4 = peggiore)",
-    ties: "Si può dare la stessa posizione a più immagini.",
-    image: "immagine", yes: "Sì", no: "No", undo: "annulla", rank: "posizione",
-    done: "✓ Fatto", cdone: "colore", rdone: "vera o no",
+    pick: {colour_rank: ["Quale ha il colore migliore, il più fedele alla richiesta?", "Quale ha il secondo colore migliore?",
+      "Quale ha il terzo colore migliore?"],
+      real_rank: ["Quale è la più realistica?", "Quale è la seconda più realistica?", "Quale è la terza più realistica?"]},
+    last: "L'immagine che resta è la quarta.", placed: "{k}ª", already: "Questa l'avete già messa prima.",
+    image: "Immagine", imgOf: "{i} di 4", yes: "Sì", no: "No", undo: "annulla",
+    answered: "✓ Risposto", waiting: "…", step1: "Domanda {i} di {n}", step2: "Passo {i} di {n}",
     outline: "Spazio: mostra o nascondi il contorno", esc: "Esc due volte: termina la partita",
     escAgain: "Premi di nuovo Esc per terminare la partita",
-    next: "Invio: avanti", saving: "Un attimo, salvo le risposte…",
+    saving: "Un attimo, salvo le risposte…",
     error: "Non è stato possibile salvare le risposte. Premi Invio per riprovare.",
     points: "punti", lead: "In testa: {name}", tie: "Parità!",
     parts: {colour: "colore", real: "vera", colour_ok: "colore rispettato", real_ok: "vera", colour_rank: "posizione colore",
@@ -142,7 +154,7 @@ const T = {
     newCode: "Codice nuovo: annotatelo per continuare un'altra volta!",
     summary1: "Cosa hanno visto le persone: quando a un modello è stato chiesto un colore, il colore che le persone hanno nominato",
     summary2: "Quanto spesso le persone hanno giudicato rispettato il colore chiesto a un modello",
-    asked: "chiesto", keys: "I tasti", shared: "Tasti comuni", solo: "Usa i tasti di uno dei due lati.",
+    asked: "chiesto", keys: "I tasti", shared: "Tasti comuni",
     start: "Premete Invio per iniziare", click: "Se i tasti non rispondono, cliccate qui una volta.",
     win: "Vince il {name}!", draw: "Pareggio!", soloEnd: "Partita finita!", stopped: "Partita terminata",
     mean: "media per round", rounds: "round", total: "totale",
@@ -168,13 +180,15 @@ const T = {
     q2: "Does it look like a real surface of this photograph?", yesReal: "Yes, real", noReal: "No, looks edited / fake",
     request: "Request", ref: "The photograph as it was, with the surface to change outlined",
     co: "Is the requested colour respected?", ro: "Does it look real?",
-    cr: "Rank for colour (1 = best, 4 = worst)", rr: "Rank for realism (1 = best, 4 = worst)",
-    ties: "Several images may share a rank.",
-    image: "image", yes: "Yes", no: "No", undo: "undo", rank: "rank",
-    done: "✓ Done", cdone: "colour", rdone: "real or not",
+    pick: {colour_rank: ["Which has the best colour, the closest to the request?", "Which has the second-best colour?",
+      "Which has the third-best colour?"],
+      real_rank: ["Which is the most realistic?", "Which is the second most realistic?", "Which is the third most realistic?"]},
+    last: "The image left over is fourth.", placed: "#{k}", already: "You placed this one already.",
+    image: "Image", imgOf: "{i} of 4", yes: "Yes", no: "No", undo: "undo",
+    answered: "✓ Answered", waiting: "…", step1: "Question {i} of {n}", step2: "Step {i} of {n}",
     outline: "Space: show or hide the outline", esc: "Esc twice: end the game",
     escAgain: "Press Esc again to end the game",
-    next: "Enter: next", saving: "One moment, saving the answers…",
+    saving: "One moment, saving the answers…",
     error: "The answers could not be saved. Press Enter to try again.",
     points: "points", lead: "In the lead: {name}", tie: "It's a tie!",
     parts: {colour: "colour", real: "real", colour_ok: "colour respected", real_ok: "real", colour_rank: "colour rank",
@@ -186,7 +200,7 @@ const T = {
     newCode: "New code: note it down to continue another time!",
     summary1: "What people saw: when a model was asked for a colour, the colour people named",
     summary2: "How often people judged the colour asked of a model as respected",
-    asked: "asked", keys: "The keys", shared: "Shared keys", solo: "Use the keys of either side.",
+    asked: "asked", keys: "The keys", shared: "Shared keys",
     start: "Press Enter to start", click: "If the keys do not respond, click here once.",
     win: "{name} wins!", draw: "It's a draw!", soloEnd: "Game over!", stopped: "Game ended",
     mean: "mean per round", rounds: "rounds", total: "total",
@@ -220,16 +234,17 @@ const KEYS = {
      KeyJ: ["colour", "yellow"], KeyK: ["colour", "blue"], KeyL: ["colour", "green"], Semicolon: ["colour", "beige"], Quote: ["colour", "orange"],
      KeyM: ["colour", "other"], Digit9: ["real", 1], Digit0: ["real", 0]}],
   2: [
-    {KeyQ: ["yes"], KeyW: ["no"], Digit1: ["rank", 1], Digit2: ["rank", 2], Digit3: ["rank", 3], Digit4: ["rank", 4], KeyZ: ["undo"]},
-    {KeyO: ["yes"], KeyP: ["no"], Digit7: ["rank", 1], Digit8: ["rank", 2], Digit9: ["rank", 3], Digit0: ["rank", 4], KeyM: ["undo"]}]
+    {KeyQ: ["yes"], KeyW: ["no"], Digit1: ["pick", "A"], Digit2: ["pick", "B"], Digit3: ["pick", "C"], Digit4: ["pick", "D"], KeyZ: ["undo"]},
+    {KeyO: ["yes"], KeyP: ["no"], Digit7: ["pick", "A"], Digit8: ["pick", "B"], Digit9: ["pick", "C"], Digit0: ["pick", "D"], KeyM: ["undo"]}]
 };
 const SHARED = {Space: "outline", Enter: "next", Escape: "stop"};
 const QUESTIONS2 = ["colour_ok", "real_ok", "colour_rank", "real_rank"];
 const keyFor = (p, match) => Object.keys(KEYS[S.a.form][p]).find(c => match(KEYS[S.a.form][p][c]));
-// the keys for an answer, in each player's colour (one player may use either side)
-const caps = match => [0, 1].map(p => {
+// the keys for an answer, in each player's colour (one player: the left keys only)
+const sides = () => S.a.players.length === 2 ? [0, 1] : [0];
+const caps = match => sides().map(p => {
   const c = keyFor(p, match);
-  return c ? `<span class="kc ${S.a.players.length === 2 ? "p" + p : "p0"}">${esc(lab(c))}</span>` : "";
+  return c ? `<span class="kc p${p}">${esc(lab(c))}</span>` : "";
 }).join(" ");
 const caps2 = (p, match) => {
   const c = keyFor(solo() ? 0 : p, match);
@@ -237,8 +252,9 @@ const caps2 = (p, match) => {
 };
 
 // ------------------------------------------------------------------------- state
-const S = {a: null, phase: "intro", r: null, ans: [], done: [], ms: [], t0: 0, outline: true, totals: [0, 0], local: null,
-  sent: null, played: 0, escAt: 0, timer: null, H: 720};
+const S = {a: null, phase: "intro", r: null, ans: [], ms: [], outline: true, totals: [0, 0], local: null, sent: null, played: 0,
+  escAt: 0, timer: null, H: 720, steps: [], k: 0, stepT0: 0, stepMs: [], warn: [0, 0], revealAt: 0, barDone: false, autoT: null};
+const AUTO_MS = 1000;                                     // the bar after a round, then the next round by itself
 const t = () => T[S.a.lang] || T.it;
 const players = () => S.a.players;
 const solo = () => S.a.players.length === 1;
@@ -282,6 +298,7 @@ window.addEventListener("message", e => {
   }
   if (a.status !== "playing" && S.phase === "play") S.phase = "final";
   render();
+  autoNext();
 });
 send("streamlit:componentReady", {apiVersion: 1});
 
@@ -300,62 +317,106 @@ function score(r, a) {
 }
 
 // ------------------------------------------------------------------------- the game
+// A round is a sequence of steps, every player on the same one; the next step comes when all have answered.
+// Form 1: the colour, then real or not. Form 2: each image in turn (colour respected, then looks real), then the
+// best, the second and the third image for colour, then for realism; the image left over is fourth.
+const RANKQ = ["colour_rank", "real_rank"];
+function makeSteps() {
+  if (S.a.form === 1) return [{kind: "colour"}, {kind: "real"}];
+  return ["A", "B", "C", "D"].map(L => ({kind: "img", L})).concat(...RANKQ.map(q => [1, 2, 3].map(k => ({kind: "pick", q, k}))));
+}
+const cur = () => S.steps[S.k];
+function stepDone(a, st) {
+  if (st.kind === "colour") return a.colour !== null;
+  if (st.kind === "real") return a.real !== null;
+  if (st.kind === "img") return st.L in a.colour_ok && st.L in a.real_ok;
+  return a.picks[st.q].length >= st.k;
+}
+
 function startRound() {
   const r = S.a.round;
   if (!r) return;
-  S.r = r; S.phase = "play"; S.t0 = performance.now(); S.outline = true; S.local = null;
+  clearTimeout(S.autoT); clearTimeout(S.timer);
+  S.r = r; S.phase = "play"; S.outline = true; S.local = null;
+  S.steps = makeSteps(); S.k = 0; S.stepT0 = performance.now();
   const n = players().length;
   S.ans = Array.from({length: n}, () => S.a.form === 1 ? {colour: null, real: null}
-    : {colour_ok: {}, real_ok: {}, colour_rank: {}, real_rank: {}, hist: []});
-  S.done = Array(n).fill(false); S.ms = Array(n).fill(0);
+    : {colour_ok: {}, real_ok: {}, picks: {colour_rank: [], real_rank: []}});
+  S.ms = Array(n).fill(0); S.stepMs = Array(n).fill(0);
   render();
-}
-
-// form 2, as in the form: for each image, colour respected, looks real, then its rank for colour and for realism
-function step2(a) {
-  for (const q of QUESTIONS2) for (const L of "ABCD") if (!(L in a[q])) return {q, L};
-  return {q: null, L: null};
 }
 
 function input(p, act) {
-  const a = S.ans[p];
-  if (!a) return;
-  if (S.a.form === 1) {
-    if (act[0] === "colour") a.colour = act[1]; else a.real = act[1];
-    if (a.colour && a.real !== null && !S.done[p]) { S.done[p] = true; S.ms[p] = Math.round(performance.now() - S.t0); }
+  const a = S.ans[p], st = cur();
+  if (!a || !st) return;
+  if (st.kind === "colour" || st.kind === "real") {
+    if (act[0] !== st.kind) return;
+    a[st.kind] = act[1];                                   // another key changes the answer until the step moves on
+  } else if (st.kind === "img") {
+    if (act[0] === "yes" || act[0] === "no") {
+      const v = act[0] === "yes" ? 1 : 0;
+      if (!(st.L in a.colour_ok)) a.colour_ok[st.L] = v;
+      else if (!(st.L in a.real_ok)) a.real_ok[st.L] = v;
+      else return;
+    } else if (act[0] === "undo") {
+      if (st.L in a.real_ok) delete a.real_ok[st.L]; else if (st.L in a.colour_ok) delete a.colour_ok[st.L]; else return;
+    } else return;
   } else {
-    const st = step2(a);
-    if (act[0] === "undo") {
-      const h = a.hist.pop();
-      if (h) { delete a[h[0]][h[1]]; S.done[p] = false; }
-    } else if (st.q === "colour_ok" || st.q === "real_ok") {
-      if (act[0] === "yes" || act[0] === "no") { a[st.q][st.L] = act[0] === "yes" ? 1 : 0; a.hist.push([st.q, st.L]); }
-    } else if (st.q === "colour_rank" || st.q === "real_rank") {
-      if (act[0] === "rank") { a[st.q][st.L] = act[1]; a.hist.push([st.q, st.L]); }
-    }
-    if (step2(a).q === null && !S.done[p]) { S.done[p] = true; S.ms[p] = Math.round(performance.now() - S.t0); }
+    const picks = a.picks[st.q];
+    if (act[0] === "pick") {
+      if (picks.slice(0, st.k - 1).includes(act[1])) {   // placed higher already
+        S.warn[p] = performance.now(); render(); setTimeout(render, 1600); return;
+      }
+      picks.length = st.k - 1; picks.push(act[1]);
+    } else if (act[0] === "undo") {
+      if (picks.length < st.k) return;
+      picks.length = st.k - 1;
+    } else return;
   }
+  S.warn[p] = 0;
+  S.stepMs[p] = stepDone(a, st) ? Math.round(performance.now() - S.stepT0) : 0;
   render();
   clearTimeout(S.timer);
-  if (S.done.every(Boolean)) S.timer = setTimeout(submit, 450);
+  if (S.ans.every(x => stepDone(x, st))) S.timer = setTimeout(advance, 400);
+}
+
+function advance() {
+  const st = cur();
+  if (S.phase !== "play" || !st || !S.ans.every(x => stepDone(x, st))) return;
+  S.ms = S.ms.map((m, i) => m + S.stepMs[i]);              // time spent answering, not waiting for the other player
+  if (S.k + 1 < S.steps.length) {
+    S.k += 1; S.stepT0 = performance.now(); S.stepMs = S.stepMs.map(() => 0);
+    render();
+  } else submit();
+}
+
+// the ranks as the form stores them: 1, 2, 3 in the order chosen, 4 for the image left over
+function ranks(picks) {
+  const r = {};
+  ["A", "B", "C", "D"].forEach(L => { const k = picks.indexOf(L); r[L] = k < 0 ? 4 : k + 1; });
+  return r;
 }
 
 function post(ev) { setValue(Object.assign({}, ev, {seq: Date.now() * 1000 + Math.floor(Math.random() * 1000)})); }
 
 function submit() {
-  if (S.phase !== "play" || !S.done.every(Boolean)) return;
+  if (S.phase !== "play") return;
   const answers = S.ans.map(a => S.a.form === 1 ? {colour: a.colour, real: a.real}
-    : {colour_ok: a.colour_ok, real_ok: a.real_ok, colour_rank: a.colour_rank, real_rank: a.real_rank});
+    : {colour_ok: a.colour_ok, real_ok: a.real_ok, colour_rank: ranks(a.picks.colour_rank), real_rank: ranks(a.picks.real_rank)});
   S.local = answers.map(a => score(S.r, a));
   S.local.forEach((x, i) => { S.totals[i] = Math.round((S.totals[i] + x.points) * 10) / 10; });
   S.played += 1;
   S.sent = {type: "round", item: S.r.item, answers, ms: S.ms.slice()};
-  S.phase = "reveal";
+  S.phase = "reveal"; S.revealAt = performance.now(); S.barDone = false;
+  clearTimeout(S.autoT);
+  S.autoT = setTimeout(() => { S.barDone = true; render(); autoNext(); }, AUTO_MS);
   post(S.sent);
   render();
 }
 
 const stored = () => S.a.players[0].points.length >= S.played;
+// after the bar, the next round comes by itself once the answers are stored (Enter does not wait for the bar)
+function autoNext() { if (S.phase === "reveal" && S.barDone && stored() && !S.a.error) next(); }
 
 function next() {
   const a = S.a;
@@ -364,6 +425,7 @@ function next() {
   } else if (S.phase === "reveal") {
     if (a.error && S.sent && !stored()) { post(S.sent); render(); return; }
     if (!stored()) return;
+    clearTimeout(S.autoT);
     if (a.status !== "playing" || !a.round) { S.phase = "final"; render(); } else if (a.round.item !== S.r.item) startRound();
   } else if (S.phase === "final") {
     if (a.status !== "playing") post({type: "menu"});
@@ -380,7 +442,7 @@ function stop() {
 
 function route(code) {
   const maps = KEYS[S.a.form];
-  for (let p = 0; p < 2; p++) if (maps[p][code]) return [solo() ? 0 : p, maps[p][code]];
+  for (const p of sides()) if (maps[p][code]) return [p, maps[p][code]];
   return null;
 }
 
@@ -418,9 +480,7 @@ function header() {
     `${pname(i)} <span class="pts">${S.totals[i].toFixed(0)}</span>${lead === i ? ' <span class="crown">♛</span>' : ""}</span>`).join("");
   const no = Math.min(a.rounds_planned, S.phase === "play" ? S.played + 1 : Math.max(S.played, 1));
   return `<div class="top"><div><div class="title">${esc(L.title)} · ${esc(L.form[a.form])}</div>` +
-    `<div class="muted">${fmt(L.round, {i: no, n: a.rounds_planned})} · ${L.formShort}: ` +
-    a.players.map((p, i) => `<span class="${pcls(i)}c">${mark(i)}</span> ${p.done}/${a.form_total}`).join(" &nbsp;") +
-    `</div></div><div class="scores">${chips}</div></div>`;
+    `<div class="muted">${fmt(L.round, {i: no, n: a.rounds_planned})}</div></div><div class="scores">${chips}</div></div>`;
 }
 
 function footer() {
@@ -433,63 +493,94 @@ function playerPanels(content, cls) {
     `<div class="pl ${pcls(i)}"><div class="who">${who(i)}</div>${content(i)}</div>`).join("") + `</div>`;
 }
 
-function play1() {
-  const L = t(), n = players().length;
-  const tiles = COLOURS.map(c => {
-    const sel = n === 1 && S.ans[0].colour === c ? " sel0" : "";
-    return `<div class="tile${sel}">${sw(c)}<span class="nm">${esc(L.colour[c])}</span>${caps(x => x[0] === "colour" && x[1] === c)}</div>`;
-  }).join("");
-  const real = [[1, L.yesReal], [0, L.noReal]].map(([v, txt]) => {
-    const sel = n === 1 && S.ans[0].real === v ? " sel0" : "";
-    return `<div class="tile${sel}"><span class="nm">${esc(txt)}</span>${caps(x => x[0] === "real" && x[1] === v)}</div>`;
-  }).join("");
-  const panels = playerPanels(i => {
-    const a = S.ans[i];
-    if (S.done[i]) return `<span class="ok">${L.done}</span>${replayNote(i)}`;
-    return `<span class="tick ${a.colour ? "ok" : "wait"}">${a.colour ? "✓" : "…"} ${L.cdone}</span>` +
-      `<span class="tick ${a.real !== null ? "ok" : "wait"}">${a.real !== null ? "✓" : "…"} ${L.rdone}</span>${replayNote(i)}`;
-  });
-  return `<div class="row main1"><div>${img(S.r.image)}</div><div class="side">` +
-    `<div class="q">1. ${esc(L.q1)}</div><div class="qh">${esc(L.q1h)}</div><div class="tiles">${tiles}</div>` +
-    `<div class="q" style="margin-top:10px">2. ${esc(L.q2)}</div><div class="tiles">${real}</div>${panels}${footer()}</div></div>`;
+// how far into the round: one segment per step
+function stepBar() {
+  if (S.steps.length < 2) return "";
+  return `<div class="steps">` + S.steps.map((_, j) =>
+    `<div class="${S.phase !== "play" || j < S.k ? "d" : j === S.k ? "c" : ""}"></div>`).join("") + `</div>`;
 }
 
-const qText = q => ({colour_ok: t().co, real_ok: t().ro, colour_rank: t().cr, real_rank: t().rr})[q];
+function statusPanels() {
+  const L = t(), st = cur();
+  return playerPanels(i => (stepDone(S.ans[i], st) ? `<span class="ok">${L.answered}</span>` : `<span class="wait">${L.waiting}</span>`) +
+    replayNote(i));
+}
+
+function play1() {
+  const L = t(), n = players().length, st = cur();
+  let q;
+  if (st.kind === "colour") {
+    const tiles = COLOURS.map(c => {
+      const sel = n === 1 && S.ans[0].colour === c ? " sel0" : "";
+      return `<div class="tile${sel}">${sw(c)}<span class="nm">${esc(L.colour[c])}</span>${caps(x => x[0] === "colour" && x[1] === c)}</div>`;
+    }).join("");
+    q = `<div class="q">${esc(L.q1)}</div><div class="qh">${esc(L.q1h)}</div><div class="tiles">${tiles}</div>`;
+  } else {
+    const real = [[1, L.yesReal], [0, L.noReal]].map(([v, txt]) => {
+      const sel = n === 1 && S.ans[0].real === v ? " sel0" : "";
+      return `<div class="tile${sel}"><span class="nm">${esc(txt)}</span>${caps(x => x[0] === "real" && x[1] === v)}</div>`;
+    }).join("");
+    q = `<div class="q">${esc(L.q2)}</div><div class="tiles">${real}</div>`;
+  }
+  return `<div class="row main1"><div>${img(S.r.image)}</div><div class="side">` +
+    `<div class="muted small">${fmt(L.step1, {i: S.k + 1, n: S.steps.length})}</div>${stepBar()}${q}${statusPanels()}${footer()}</div></div>`;
+}
+
+// the request, with the requested colour in a box of that colour
+const CWORD = {
+  it: {black: "ner[oaie]", gray: "grigi[oae]?", white: "bianc(?:o|a|hi|he)", red: "ross[oaie]", brown: "marron[ei]",
+    yellow: "giall[oaie]", blue: "blu|azzurr[oaie]", green: "verd[ei]", beige: "beige", orange: "arancion[ei]"},
+  en: {black: "black", gray: "gr[ae]y", white: "white", red: "red", brown: "brown", yellow: "yellow", blue: "blue",
+    green: "green", beige: "beige", orange: "orange"}};
+function requestHtml() {
+  const c = S.r.colour, text = esc(S.r.request);
+  if (!c || !SW[c] || c === "other") return `“${text}”`;
+  const box = w => `<span class="rqc" style="background:${SW[c]};color:${DARK_TEXT[c] ? "#111" : "#fff"}">${w}</span>`;
+  const re = new RegExp(`\\b(?:${(CWORD[S.a.lang] || CWORD.it)[c]})\\b`, "i");
+  return re.test(text) ? `“${text.replace(re, m => box(m))}”` : `“${text}” ${box(esc(t().colour[c].split(" /")[0]))}`;
+}
 
 function play2() {
-  const L = t(), n = players().length;
-  const on = {A: [], B: [], C: [], D: []};
-  S.ans.forEach((a, i) => { const st = step2(a); if (st.L) on[st.L].push(i); });
+  const L = t(), n = players().length, st = cur();
+  const head = `<div class="muted">${L.request}</div><div class="req">${requestHtml()}</div>` +
+    `<div class="muted small">${fmt(L.step2, {i: S.k + 1, n: S.steps.length})}</div>${stepBar()}`;
+  const ref = `<div class="small muted" style="margin-top:8px">${L.ref}</div>${img(S.r.images.ref, "ref")}`;
+  if (st.kind === "img") {                                // one image: colour respected, then looks real
+    const Lt = st.L;
+    const panels = playerPanels(i => {
+      const a = S.ans[i];
+      const line = (q, txt, k) => {
+        const has = Lt in a[q], now = !has && (k === 0 || Lt in a.colour_ok);
+        const val = has ? (n === 1 ? (a[q][Lt] ? `<span class="ok">✓ ${L.yes}</span>` : `<span class="err">✗ ${L.no}</span>`)
+                                   : `<span class="ok">✓</span>`)
+          : now ? `${caps2(i, x => x[0] === "yes")} ${L.yes} &nbsp;${caps2(i, x => x[0] === "no")} ${L.no}` : `<span class="wait">…</span>`;
+        return `<div class="qa${now ? " cur" : ""}">${k + 1}. ${esc(txt)} ${val}</div>`;
+      };
+      const undo = Lt in a.colour_ok ? `<div class="small muted">${caps2(i, x => x[0] === "undo")} ${L.undo}</div>` : "";
+      return line("colour_ok", L.co, 0) + line("real_ok", L.ro, 1) + undo + replayNote(i);
+    });
+    const one = `<div class="card one"><div class="lab">${L.image} ${Lt} <span class="muted small">` +
+      `${fmt(L.imgOf, {i: "ABCD".indexOf(Lt) + 1})}</span></div>${img(S.r.images[Lt])}</div>`;
+    return `<div class="main2"><div>${head}${panels}${ref}${footer()}</div><div>${one}</div></div>`;
+  }
+  // the best, the second, the third: each player presses the key on the image
   const cards = ["A", "B", "C", "D"].map(Lt => {
-    const cls = on[Lt].map(i => " on" + (solo() ? 0 : i)).join("");
-    let extra = "";
-    if (n === 1) {                                         // alone, a player sees their own answers
-      const a = S.ans[0], bits = [];
-      if (Lt in a.colour_ok) bits.push(`${L.respected}: ${a.colour_ok[Lt] ? "✓" : "✗"}`);
-      if (Lt in a.real_ok) bits.push(`${L.realShort}: ${a.real_ok[Lt] ? "✓" : "✗"}`);
-      if (Lt in a.colour_rank) bits.push(`${L.parts.colour_rank}: ${a.colour_rank[Lt]}`);
-      if (Lt in a.real_rank) bits.push(`${L.parts.real_rank}: ${a.real_rank[Lt]}`);
-      extra = `<div class="ans muted">${bits.join(" · ")}</div>`;
+    let cls = "", badge = "";
+    if (n === 1) {                                        // alone, a player sees their own choices
+      const k = S.ans[0].picks[st.q].indexOf(Lt);
+      if (k >= 0) { badge = ` <span class="ok">${fmt(L.placed, {k: k + 1})}</span>`; cls = k < st.k - 1 ? " used" : " sel"; }
     }
-    return `<div class="card${cls}"><div class="lab">${Lt}</div>${img(S.r.images[Lt])}${extra}</div>`;
+    const keys = players().map((_, i) => caps2(i, x => x[0] === "pick" && x[1] === Lt)).join(" ");
+    return `<div class="card${cls}"><div class="lab">${Lt} ${keys}${badge}</div>${img(S.r.images[Lt])}</div>`;
   }).join("");
   const panels = playerPanels(i => {
-    const a = S.ans[i];
-    if (S.done[i]) return `<span class="ok">${L.done}</span>${replayNote(i)}`;
-    const st = step2(a);
-    const undo = a.hist.length ? `<div class="small muted">${caps2(i, x => x[0] === "undo")} ${L.undo}</div>` : "";
-    const keys = st.q.endsWith("_ok")
-      ? `${caps2(i, x => x[0] === "yes")} ${L.yes} &nbsp; ${caps2(i, x => x[0] === "no")} ${L.no}`
-      : [1, 2, 3, 4].map(v => `${caps2(i, x => x[0] === "rank" && x[1] === v)} ${v}`).join(" &nbsp;");
-    const k = QUESTIONS2.indexOf(st.q);
-    const dots = QUESTIONS2.map((q, j) => j < k ? "●" : j === k ? "◐" : "○").join("");
-    return `<div class="big"><b>${qText(st.q)}</b> → ${L.image} <b>${st.L}</b></div><div style="margin:4px 0">${keys}</div>` +
-      `${st.q.endsWith("_rank") ? `<div class="small muted">${L.ties}</div>` : ""}<div class="muted small">${dots}</div>${undo}` +
-      replayNote(i);
+    const done = stepDone(S.ans[i], st);
+    const warn = performance.now() - S.warn[i] < 1500 ? `<div class="small err">${L.already}</div>` : "";
+    const undo = done ? ` <span class="small muted">${caps2(i, x => x[0] === "undo")} ${L.undo}</span>` : "";
+    return (done ? `<span class="ok">${L.answered}</span>` : `<span class="wait">${L.waiting}</span>`) + undo + warn + replayNote(i);
   });
-  return `<div class="main2"><div><div class="muted">${L.request}</div><div class="req">“${esc(S.r.request)}”</div>` +
-    `<div class="small muted">${L.ref}</div>${img(S.r.images.ref, "ref")}${panels}${footer()}</div>` +
-    `<div class="cards">${cards}</div></div>`;
+  return `<div class="main2"><div>${head}<div class="q big">${esc(L.pick[st.q][st.k - 1])}</div>` +
+    `${st.k === 3 ? `<div class="qh">${esc(L.last)}</div>` : ""}${panels}${ref}${footer()}</div><div class="cards">${cards}</div></div>`;
 }
 
 // the round's points only: a breakdown by question would tell a player which of their answers was typical
@@ -510,7 +601,9 @@ function scoreboard() {
 function waitLine() {
   const L = t();
   if (S.a.error && !stored()) return `<div class="err">${L.error}</div>`;
-  return stored() ? `<div class="go">${L.next}</div>` : `<div class="muted">${L.saving}</div>`;
+  const gone = Math.round(Math.min(AUTO_MS, performance.now() - S.revealAt));   // the bar goes on across redraws
+  return `<div class="auto"><div style="animation-delay:-${gone}ms"></div></div>` +
+    (S.barDone && !stored() ? `<div class="muted">${L.saving}</div>` : "");
 }
 
 // after a round: the points and the score only; nobody's answers
@@ -518,16 +611,16 @@ function reveal() {
   const side = `${waitLine()}${gains()}${scoreboard()}${footer()}`;
   if (S.a.form === 1) return `<div class="row main1"><div>${img(S.r.image)}</div><div class="side">${side}</div></div>`;
   const cards = ["A", "B", "C", "D"].map(Lt => `<div class="card"><div class="lab">${Lt}</div>${img(S.r.images[Lt])}</div>`).join("");
-  return `<div class="main2 reveal"><div><div class="muted">${t().request}</div><div class="req">“${esc(S.r.request)}”</div>${side}</div>` +
+  return `<div class="main2 reveal"><div><div class="muted">${t().request}</div><div class="req">${requestHtml()}</div>${side}</div>` +
     `<div class="cards">${cards}</div></div>`;
 }
 
 function keyboard(compact) {
   const L = t(), n = players().length, form = S.a.form;
   const own = {};
-  [0, 1].forEach(p => Object.entries(KEYS[form][p]).forEach(([c, act]) => { own[c] = {p: n === 1 ? 0 : p, act}; }));
+  sides().forEach(p => Object.entries(KEYS[form][p]).forEach(([c, act]) => { own[c] = {p, act}; }));
   const actLabel = act => act[0] === "colour" ? L.colour[act[1]].split(" /")[0] : act[0] === "real" ? (act[1] ? L.yes : L.no)
-    : act[0] === "yes" ? L.yes : act[0] === "no" ? L.no : act[0] === "rank" ? `${L.rank} ${act[1]}` : L.undo;
+    : act[0] === "yes" ? L.yes : act[0] === "no" ? L.no : act[0] === "pick" ? act[1] : L.undo;
   const en = S.a.lang === "en";
   const sharedLabel = {Space: en ? "outline" : "contorno", Enter: en ? "next" : "avanti", Escape: en ? "end" : "fine"};
   const rows = [
@@ -553,7 +646,7 @@ function keyboard(compact) {
     return `<div class="k ${cls}" style="width:${width}px">${dot}${esc(lab(c))}<span class="a">${esc(sub)}</span></div>`;
   }).join("") + `</div>`).join("");
   const legend = `<div class="legend">` + players().map((p, i) => `<span><span class="kc ${pcls(i)}">${mark(i)}</span> ${pname(i)}</span>`).join("") +
-    `<span><span class="kc">␣</span> ${L.shared}</span>${n === 1 ? `<span class="muted">${L.solo}</span>` : ""}</div>`;
+    `<span><span class="kc">␣</span> ${L.shared}</span></div>`;
   return `${legend}<div class="kb${compact ? " compact" : ""}">${html}</div>`;
 }
 
