@@ -71,6 +71,8 @@ h1{font-size:1.7rem;margin:.2rem 0 .4rem} h2{font-size:1.25rem;margin:.9rem 0 .4
 table.lb{border-collapse:collapse;width:100%;max-width:640px}
 table.lb td,table.lb th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
 table.lb tr.me{background:#3c3d40;font-weight:800}
+.irow{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-start}
+.irow .board{flex:1;min-width:330px;max-width:560px} .irow .board h2{margin-top:6px}
 .kb{display:inline-flex;flex-direction:column;gap:4px;padding:10px;background:#18191b;border-radius:12px;border:1px solid var(--line)}
 .kb .r{display:flex;gap:4px}
 .kb .k{height:46px;border-radius:7px;background:#2b2c2f;border:2px solid #3a3b3e;color:#777;display:flex;flex-direction:column;
@@ -87,6 +89,8 @@ table.lb tr.me{background:#3c3d40;font-weight:800}
 .btn{cursor:pointer;border:0;border-radius:8px;padding:10px 18px;font-weight:800;background:var(--accent);color:#202124;font-size:1rem}
 .note{background:#3a3424;border:2px solid var(--accent);border-radius:10px;padding:8px 12px;margin:8px 0;max-width:62em}
 .trophy{color:var(--accent)}
+.pg{height:10px;background:#1b1c1e;border-radius:5px;overflow:hidden;margin:5px 0 2px;max-width:420px}
+.pg div{height:100%}
 </style>
 </head>
 <body>
@@ -143,9 +147,16 @@ const T = {
     win: "Vince il {name}!", draw: "Pareggio!", soloEnd: "Partita finita!", stopped: "Partita terminata",
     mean: "media per round", rounds: "round", total: "totale",
     board: "Classifica delle migliori partite", boardNote: "Media dei punti per round, partite di almeno {k} round.",
-    rank: "{name}: {r}º su {n}", none: "Nessuna partita in classifica per ora.",
+    rankOf: "{name}: {r}º su {n}", none: "Nessuna partita in classifica per ora.",
+    record: "Record da battere: {m} punti a round ({name})", bestSoFar: "Il vostro miglior piazzamento finora:",
+    boardFirst: "Ancora nessuna partita in classifica: la prima può essere la vostra (almeno {k} round).",
     menu: "Invio: torna al menu", cols: ["#", "Codice", "Media", "Round", "Data"], short: "Troppo pochi round per la classifica.",
-    noStats: "La classifica non è disponibile in questo momento.", keepCode: "Il vostro codice, per continuare un'altra volta:"
+    noStats: "La classifica non è disponibile in questo momento.", keepCode: "Il vostro codice, per continuare un'altra volta:",
+    units: {1: "foto", 2: "richieste"}, formShort: "modulo", progress: "{d} di {n} {u} del modulo",
+    completed: "✓ Modulo completato!", left: "Ne mancano {k}: continuate un'altra volta con lo stesso codice.",
+    fullNote: "Ogni partita riprende da dove ognuno era arrivato: partita dopo partita, con lo stesso codice, si " +
+      "completa il modulo ({n} {u}) e si ottiene la ✓ in classifica.",
+    replay: "Già vista: vale solo per i punti.", boardCheck: "✓ = modulo completato"
   },
   en: {
     title: "Competitive mode", form: {1: "Form 1 · one photograph at a time", 2: "Form 2 · four edits side by side"},
@@ -180,9 +191,16 @@ const T = {
     win: "{name} wins!", draw: "It's a draw!", soloEnd: "Game over!", stopped: "Game ended",
     mean: "mean per round", rounds: "rounds", total: "total",
     board: "Leaderboard of the best games", boardNote: "Mean points per round, games of at least {k} rounds.",
-    rank: "{name}: #{r} of {n}", none: "No game on the leaderboard yet.",
+    rankOf: "{name}: #{r} of {n}", none: "No game on the leaderboard yet.",
+    record: "Record to beat: {m} points per round ({name})", bestSoFar: "Your best placing so far:",
+    boardFirst: "No game on the leaderboard yet: the first can be yours (at least {k} rounds).",
     menu: "Enter: back to the menu", cols: ["#", "Code", "Mean", "Rounds", "Date"], short: "Too few rounds for the leaderboard.",
-    noStats: "The leaderboard is not available right now.", keepCode: "Your code, to continue another time:"
+    noStats: "The leaderboard is not available right now.", keepCode: "Your code, to continue another time:",
+    units: {1: "photographs", 2: "requests"}, formShort: "form", progress: "{d} of {n} {u} of the form",
+    completed: "✓ Form complete!", left: "{k} to go: continue another time with the same code.",
+    fullNote: "Each game continues where each player stopped: game after game, with the same code, you complete the " +
+      "form ({n} {u}) and earn the ✓ on the leaderboard.",
+    replay: "Seen before: for points only.", boardCheck: "✓ = form complete"
   }
 };
 const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
@@ -228,6 +246,15 @@ const pcls = i => solo() ? "p0" : "p" + i;
 const mark = i => (i === 0 ? "◆" : "●");
 const pname = i => fmt(t().player, {k: i + 1});
 const who = i => `<span class="${pcls(i)}c">${mark(i)}</span> ${pname(i)} <span class="code muted">${esc(players()[i].id)}</span>`;
+
+// progress towards the whole form (each game continues where each code stopped)
+function progText(i) {
+  const L = t(), p = players()[i], n = S.a.form_total;
+  return p.done >= n ? `<b class="ok">${L.completed}</b>` : esc(fmt(L.progress, {d: p.done, n, u: L.units[S.a.form]}));
+}
+const progBar = i => `<div class="pg"><div style="width:${Math.min(1, players()[i].done / S.a.form_total) * 100}%;` +
+  `background:var(--${pcls(i)})"></div></div>`;
+const replayNote = i => S.r && S.r.replay && S.r.replay[i] ? `<div class="small muted">${esc(t().replay)}</div>` : "";
 
 function measure() {
   let h = 0;
@@ -391,7 +418,9 @@ function header() {
     `${pname(i)} <span class="pts">${S.totals[i].toFixed(0)}</span>${lead === i ? ' <span class="crown">♛</span>' : ""}</span>`).join("");
   const no = Math.min(a.rounds_planned, S.phase === "play" ? S.played + 1 : Math.max(S.played, 1));
   return `<div class="top"><div><div class="title">${esc(L.title)} · ${esc(L.form[a.form])}</div>` +
-    `<div class="muted">${fmt(L.round, {i: no, n: a.rounds_planned})}</div></div><div class="scores">${chips}</div></div>`;
+    `<div class="muted">${fmt(L.round, {i: no, n: a.rounds_planned})} · ${L.formShort}: ` +
+    a.players.map((p, i) => `<span class="${pcls(i)}c">${mark(i)}</span> ${p.done}/${a.form_total}`).join(" &nbsp;") +
+    `</div></div><div class="scores">${chips}</div></div>`;
 }
 
 function footer() {
@@ -416,9 +445,9 @@ function play1() {
   }).join("");
   const panels = playerPanels(i => {
     const a = S.ans[i];
-    if (S.done[i]) return `<span class="ok">${L.done}</span>`;
+    if (S.done[i]) return `<span class="ok">${L.done}</span>${replayNote(i)}`;
     return `<span class="tick ${a.colour ? "ok" : "wait"}">${a.colour ? "✓" : "…"} ${L.cdone}</span>` +
-      `<span class="tick ${a.real !== null ? "ok" : "wait"}">${a.real !== null ? "✓" : "…"} ${L.rdone}</span>`;
+      `<span class="tick ${a.real !== null ? "ok" : "wait"}">${a.real !== null ? "✓" : "…"} ${L.rdone}</span>${replayNote(i)}`;
   });
   return `<div class="row main1"><div>${img(S.r.image)}</div><div class="side">` +
     `<div class="q">1. ${esc(L.q1)}</div><div class="qh">${esc(L.q1h)}</div><div class="tiles">${tiles}</div>` +
@@ -446,7 +475,7 @@ function play2() {
   }).join("");
   const panels = playerPanels(i => {
     const a = S.ans[i];
-    if (S.done[i]) return `<span class="ok">${L.done}</span>`;
+    if (S.done[i]) return `<span class="ok">${L.done}</span>${replayNote(i)}`;
     const st = step2(a);
     const undo = a.hist.length ? `<div class="small muted">${caps2(i, x => x[0] === "undo")} ${L.undo}</div>` : "";
     const keys = st.q.endsWith("_ok")
@@ -455,7 +484,8 @@ function play2() {
     const k = QUESTIONS2.indexOf(st.q);
     const dots = QUESTIONS2.map((q, j) => j < k ? "●" : j === k ? "◐" : "○").join("");
     return `<div class="big"><b>${qText(st.q)}</b> → ${L.image} <b>${st.L}</b></div><div style="margin:4px 0">${keys}</div>` +
-      `${st.q.endsWith("_rank") ? `<div class="small muted">${L.ties}</div>` : ""}<div class="muted small">${dots}</div>${undo}`;
+      `${st.q.endsWith("_rank") ? `<div class="small muted">${L.ties}</div>` : ""}<div class="muted small">${dots}</div>${undo}` +
+      replayNote(i);
   });
   return `<div class="main2"><div><div class="muted">${L.request}</div><div class="req">“${esc(S.r.request)}”</div>` +
     `<div class="small muted">${L.ref}</div>${img(S.r.images.ref, "ref")}${panels}${footer()}</div>` +
@@ -555,11 +585,35 @@ function codes() {
   return players().map((p, i) => `<div class="big">${who(i)}${p.new ? ` — <b>${L.newCode}</b>` : ""}</div>`).join("");
 }
 
+function boardTable(lb, mark) {
+  const L = t();
+  const rows = lb.top.map(r => `<tr class="${r[mark] ? "me" : ""}"><td>${r.rank}</td><td class="code">${esc(r.code)}` +
+    `${r.complete ? ' <span class="ok">✓</span>' : ""}</td><td>${r.mean.toFixed(1)}</td>` +
+    `<td>${r.rounds}</td><td>${esc(r.date)}</td></tr>`).join("");
+  return `<h2>${L.board}</h2><div class="muted small">${fmt(L.boardNote, {k: lb.min_rounds})}</div>` +
+    (rows ? `<table class="lb"><tr>${L.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table>` +
+      `<div class="muted small">${L.boardCheck}</div>` : `<div>${L.none}</div>`);
+}
+
+function startBoard() {
+  const L = t(), lb = S.a.board_start;
+  if (!lb) return `<div class="muted">${L.noStats}</div>`;
+  if (!lb.top.length) return `<h2>${L.board}</h2><div>${fmt(L.boardFirst, {k: lb.min_rounds})}</div>`;
+  const top = lb.top[0];
+  const best = lb.best.map(r => fmt(L.rankOf, {name: esc(r.code), r: r.rank, n: lb.of})).join(" · ");
+  return boardTable(lb, "player") +
+    `<div class="big" style="margin-top:8px">${fmt(L.record, {m: top.mean.toFixed(1), name: esc(top.code)})}</div>` +
+    (best ? `<div style="margin-top:4px">${L.bestSoFar} <b>${best}</b></div>` : "");
+}
+
 function intro() {
   const L = t(), a = S.a;
   const fresh = players().some(p => p.new) ? `<div class="note">${codes()}</div>` : `<div>${codes()}</div>`;
+  const prog = playerPanels(i => `${progText(i)}${progBar(i)}`);
   return `<h1>${esc(L.title)}</h1><div class="big">${esc(L.form[a.form])} · ${a.rounds_planned} ${esc(L.rounds)}</div>` +
-    `${fresh}<p style="max-width:62em">${esc(L.how)}</p><h3>${esc(L.keys)}</h3>${keyboard(false)}` +
+    `${fresh}${prog}<p class="muted" style="max-width:62em">${esc(fmt(L.fullNote, {n: a.form_total, u: L.units[a.form]}))}</p>` +
+    `<p style="max-width:62em">${esc(L.how)}</p>` +
+    `<div class="irow"><div><h3>${esc(L.keys)}</h3>${keyboard(false)}</div><div class="board">${startBoard()}</div></div>` +
     `<div style="margin-top:10px"><button class="btn" id="startbtn">${esc(L.start)}</button> <span class="muted small">${esc(L.click)}</span></div>`;
 }
 
@@ -572,16 +626,15 @@ function final() {
     const p = a.players[i];
     const mean = p.points.length ? p.points.reduce((x, y) => x + y, 0) / p.points.length : 0;
     return `<div class="gain ${pcls(i)}c">${p.total.toFixed(0)}</div><div class="parts">${L.total} · ${mean.toFixed(1)} ${L.mean} · ` +
-      `${p.points.length} ${L.rounds}</div><div style="margin-top:6px">${L.keepCode} <span class="code big">${esc(p.id)}</span></div>`;
+      `${p.points.length} ${L.rounds}</div><div style="margin-top:6px">${L.keepCode} <span class="code big">${esc(p.id)}</span></div>` +
+      `<div style="margin-top:6px">${progText(i)}${progBar(i)}` +
+      `${p.done < a.form_total ? `<div class="small muted">${esc(fmt(L.left, {k: a.form_total - p.done}))}</div>` : ""}</div>`;
   });
   const lb = a.leaderboard;
   let board = `<div class="muted">${L.saving}</div>`;
   if (lb) {
-    const rows = lb.top.map(r => `<tr class="${r.current ? "me" : ""}"><td>${r.rank}</td><td class="code">${esc(r.code)}</td><td>${r.mean.toFixed(1)}</td>` +
-      `<td>${r.rounds}</td><td>${esc(r.date)}</td></tr>`).join("");
-    const mine = lb.mine.map(r => fmt(L.rank, {name: esc(r.code), r: r.rank, n: lb.of})).join(" · ");
-    board = `<h2>${L.board}</h2><div class="muted small">${fmt(L.boardNote, {k: lb.min_rounds})}</div>` +
-      (rows ? `<table class="lb"><tr>${L.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table>` : `<div>${L.none}</div>`) +
+    const mine = lb.mine.map(r => fmt(L.rankOf, {name: esc(r.code), r: r.rank, n: lb.of})).join(" · ");
+    board = boardTable(lb, "current") +
       `<div class="big" style="margin-top:8px">${mine || (pts[0].length ? L.short : "")}</div>`;
   } else if (a.status !== "playing") board = `<div class="muted">${L.noStats}</div>`;
   return `<h1><span class="trophy">🏆</span> ${banner}</h1>${cards}<div class="go">${L.menu}</div>${board}${summary()}`;

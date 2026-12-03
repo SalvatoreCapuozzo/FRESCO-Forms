@@ -116,23 +116,29 @@ class GitHubStore:
                     out[rel[len(prefix):]] = tf.extractfile(m).read()
         return out
 
+    def _get_json(self, url):
+        """(data, sha) of one JSON file; ({}, None) if there is none yet."""
+        r = self.s.get(url, params={"ref": self.branch}, timeout=30)
+        if r.status_code == 404:
+            return {}, None
+        r.raise_for_status()
+        meta = r.json()
+        if meta.get("encoding") == "base64" and meta.get("content"):
+            body = base64.b64decode(meta["content"])
+        else:                                       # over 1 MB the API sends the file only on request
+            body = self.s.get(url, params={"ref": self.branch}, timeout=60,
+                              headers={"Accept": "application/vnd.github.raw+json"}).content
+        return (json.loads(body.decode("utf-8")) if body.strip() else {}), meta["sha"]
+
+    def read_json(self, rel):
+        """<path>/<rel> as it is now (not the cached snapshot), {} if it does not exist."""
+        return self._get_json(f"{self.api}/repos/{self.repo}/contents/{self.root}/{rel}")[0]
+
     def update_json(self, rel, change):
         """Read <path>/<rel>, apply change(data) -> data, write it back; if another game wrote meanwhile, read again."""
         url = f"{self.api}/repos/{self.repo}/contents/{self.root}/{rel}"
         for attempt in range(6):
-            r = self.s.get(url, params={"ref": self.branch}, timeout=30)
-            if r.status_code == 404:
-                data, sha = {}, None
-            else:
-                r.raise_for_status()
-                meta = r.json()
-                sha = meta["sha"]
-                if meta.get("encoding") == "base64" and meta.get("content"):
-                    body = base64.b64decode(meta["content"])
-                else:                                       # over 1 MB the API sends the file only on request
-                    body = self.s.get(url, params={"ref": self.branch}, timeout=60,
-                                      headers={"Accept": "application/vnd.github.raw+json"}).content
-                data = json.loads(body.decode("utf-8")) if body.strip() else {}
+            data, sha = self._get_json(url)
             new = change(data)
             put = {"message": f"competitive {rel}", "branch": self.branch,
                    "content": base64.b64encode(json.dumps(new, indent=1).encode("utf-8")).decode("ascii")}
@@ -170,6 +176,10 @@ class LocalStore:
         p = d / f"{key}.json"
         if not p.exists():
             p.write_text(json.dumps(record, indent=1), encoding="utf-8")
+
+    def read_json(self, rel):
+        p = self.folder / rel
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
     def update_json(self, rel, change):
         p = self.folder / rel

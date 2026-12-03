@@ -3,9 +3,15 @@ Competitive mode of the colour study: the same two forms, played as a game by on
 
 Its answers are meant to be the forms' answers, so the game changes how answers are entered and rewarded, never what is
 asked or what is stored:
-  - the same photographs, outlines, questions, answer choices and order (Italian or English); form 2 ranks are given per
+  - the same photographs, outlines, questions and answer choices (Italian or English); form 2 ranks are given per
     image, ties allowed, as in the form;
   - every answer is stored exactly as the forms store them, under the player's participant code;
+  - games add up to whole forms (P-30: only a complete form enters the results). Every game continues where each
+    player's code stopped, in the forms' order: each round is the first item that no player of the game has answered,
+    so that it is stored for everyone; when there is none (one player is further on), the first item still missing
+    for some player, which the others answer for points only (their first answer stays). The three lengths are a
+    twelfth, a sixth and a third of form 1 (30, 60, 120 of 360 photographs) and a ninth, a sixth and a third of
+    form 2 (6, 9, 18 of 54 requests); the screens show each player's progress towards the whole form;
   - nothing shows anyone's answers during a game, neither the earlier participants' nor the other player's: only points
     and the running score.
 
@@ -45,8 +51,9 @@ COLOURS = ["black", "gray", "white", "red", "brown", "yellow", "blue", "green", 
 LETTERS = "ABCD"
 RANKS = "1234"
 ALPHA = 1.0                                   # weight of the overall frequency, in participants
-ROUNDS = {1: (5, 10, 20), 2: (2, 3, 5)}       # short, normal, long
-MIN_ROUNDS = {1: 5, 2: 2}                     # to enter the leaderboard
+ROUNDS = {1: (30, 60, 120), 2: (6, 9, 18)}    # short, normal, long: 1/12, 1/6, 1/3 of 360 photographs; 1/9, 1/6, 1/3
+#                                               of 54 requests
+MIN_ROUNDS = {1: 10, 2: 3}                    # to enter the leaderboard
 FORM_KEY = {1: "form1", 2: "form2"}
 
 TEXT = {
@@ -64,11 +71,14 @@ TEXT = {
                       "continuare un'altra volta.",
         "length": "Durata", "short": "Breve", "normal": "Normale", "long": "Lunga",
         "units": {1: "foto", 2: "richieste"},
+        "full": "Il modulo completo ha {n} {u}. Ogni partita riprende da dove ogni giocatore era arrivato: giocando "
+                "più partite con lo stesso codice lo si completa.",
+        "progress": "{d} di {n} {u} fatte", "complete": "Modulo completato ✓",
         "consent": "Iniziando la partita, i giocatori e l'adulto che li accompagna (genitore o insegnante) acconsentono "
                    "all'uso delle risposte, in forma anonima, per la ricerca.",
         "start": "Inizia", "back": "← Menu",
         "same_codes": "I codici devono essere diversi.", "need_codes": "Scrivete il codice di ogni giocatore che ne ha già uno.",
-        "nothing_left": "Non ci sono più {u} nuove per questi codici.", "no_code": "Non è stato possibile creare un codice: riprovate.",
+        "nothing_left": "Questi codici hanno già completato il modulo: scegliete l'altro.", "no_code": "Non è stato possibile creare un codice: riprovate.",
     },
     "en": {
         "title": "Competitive mode",
@@ -84,11 +94,14 @@ TEXT = {
                       "continue another time.",
         "length": "Length", "short": "Short", "normal": "Normal", "long": "Long",
         "units": {1: "photographs", 2: "requests"},
+        "full": "The whole form has {n} {u}. Each game continues where each player stopped: playing several games "
+                "with the same code completes it.",
+        "progress": "{d} of {n} {u} done", "complete": "Form complete ✓",
         "consent": "By starting the game, the players and the adult with them (parent or teacher) agree that the answers "
                    "are used anonymously for research.",
         "start": "Start", "back": "← Menu",
         "same_codes": "The codes must differ.", "need_codes": "Type the code of every player who already has one.",
-        "nothing_left": "There are no new {u} left for these codes.", "no_code": "No code could be made: try again.",
+        "nothing_left": "These codes have already completed the form: choose the other one.", "no_code": "No code could be made: try again.",
     },
 }
 
@@ -133,6 +146,7 @@ def crowd_from(files):
     tot_c, tot_r, yes = Counter(), Counter(), Counter()
     rank_tot = {"colour_rank": Counter(), "real_rank": Counter()}
     named, respected = {}, {}
+    progress = {"form1": Counter(), "form2": Counter()}       # answers per participant code
     for rel, body in files.items():
         parts = rel.split("/")
         if len(parts) != 3 or parts[0] not in ("form1", "form2"):
@@ -146,6 +160,7 @@ def crowd_from(files):
             if not tid or r.get("colour") not in COLOURS or r.get("real") not in (0, 1):
                 continue
             who1.add(parts[1])
+            progress["form1"][parts[1]] += 1
             c = f1.setdefault(tid, {"n": 0, "colour": {}, "real": {"1": 0, "0": 0}})
             c["n"] += 1
             c["colour"][r["colour"]] = c["colour"].get(r["colour"], 0) + 1
@@ -159,6 +174,7 @@ def crowd_from(files):
             if not eid or sorted(a) != list(LETTERS):
                 continue
             who2.add(parts[1])
+            progress["form2"][parts[1]] += 1
             e = f2.setdefault(eid, {"n": 0, "colour_ok": dict.fromkeys(LETTERS, 0), "real_ok": dict.fromkeys(LETTERS, 0),
                                     "colour_rank": {L: {} for L in LETTERS}, "real_rank": {L: {} for L in LETTERS}})
             e["n"] += 1
@@ -182,7 +198,8 @@ def crowd_from(files):
             "form2": {"prior_yes": {q: (yes[q] + 0.5) / (n2 + 1) for q in ("colour_ok", "real_ok")},
                       "prior_rank": {q: {v: (rank_tot[q][v] + 0.5) / (n2 + 2) for v in RANKS}
                                      for q in ("colour_rank", "real_rank")}, "edits": f2},
-            "summary": {"form1": {k: dict(v) for k, v in named.items()}, "form2": respected}}
+            "summary": {"form1": {k: dict(v) for k, v in named.items()}, "form2": respected},
+            "progress": {f: dict(c) for f, c in progress.items()}}
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -240,11 +257,23 @@ def items(ctx, form):
 
 
 def next_item(ctx, g):
-    played = set(g["items"])
-    for i in items(ctx, g["form"]):
-        if i not in played and all(i not in ctx.done_set(FORM_KEY[g["form"]], p["id"]) for p in g["players"]):
-            return i
+    """In the forms' order: the first item no player of the game has answered, so that it is stored for everyone; when
+    there is none, the first one still missing for some player, which the others answer for points only. Playing on
+    with the same code therefore completes the form, with no gaps left behind by a partner who was further on."""
+    played, form = set(g["items"]), FORM_KEY[g["form"]]
+    todo = [i for i in items(ctx, g["form"]) if i not in played]
+    done = [ctx.done_set(form, p["id"]) for p in g["players"]]
+    for want in (all, any):
+        for i in todo:
+            if want(i not in d for d in done):
+                return i
     return None
+
+
+def progress(ctx, form, code):
+    """How many items of the form this code has answered, and how many there are."""
+    its = items(ctx, form)
+    return len(ctx.done_set(FORM_KEY[form], code) & set(its)), len(its)
 
 
 def begin_round(ctx, g):
@@ -260,14 +289,15 @@ def payload(ctx, g):
     i = g["current"]
     if i is None:
         return None
+    replay = [i in ctx.done_set(FORM_KEY[g["form"]], p["id"]) for p in g["players"]]     # answered before: points only
     if g["form"] == 1:
         t = next(t for t in ctx.load("form1.json")["trials"] if t["id"] == i)
         return {"item": i, "image": image_uri(t["image"]), "outline": outline_uri(t["image"], t["mask"]),
-                "points": g["table"]}
+                "points": g["table"], "replay": replay}
     e = next(e for e in ctx.load("form2.json")["edits"] if e["id"] == i)
     return {"item": i, "request": requests_it()[i] if g["lang"] == "it" else e["request"],
             "images": {k: image_uri(v) for k, v in e["images"].items()},
-            "outline": outline_uri(e["images"]["ref"], e["mask"]), "points": g["table"]}
+            "outline": outline_uri(e["images"]["ref"], e["mask"]), "points": g["table"], "replay": replay}
 
 
 def valid(form, a):
@@ -299,6 +329,7 @@ def game_record(g):
             "consent": g["consent"], "scoring": "peer truth serum, 100*s/(1+s)", "rounds_planned": g["rounds_planned"],
             "items": g["items"],
             "players": [{"id": p["id"], "new": p["new"], "points": p["points"], "parts": p["parts"], "ms": p["ms"],
+                         "stored": p.get("stored", []),
                          "total": round(sum(p["points"]), 1),
                          "mean": round(float(np.mean(p["points"])), 1) if p["points"] else None}
                         for p in g["players"]]}
@@ -308,7 +339,9 @@ def keep(ctx, g):
     """Upsert this game in games.json; returns every game, for the leaderboard (None if the store failed)."""
     def put(data):
         return {"definition": "competitive mode of the colour study: one record per game; players by participant code; "
-                              "the answers themselves are stored as the forms store them",
+                              "the answers themselves are stored as the forms store them; a player's 'stored' lists "
+                              "the items whose answers this game stored (the others were answered before, for points "
+                              "only)",
                 "games": [x for x in data.get("games", []) if x["id"] != g["id"]] + [game_record(g)]}
     try:
         return ctx.store().update_json("competitive/games.json", put)["games"]
@@ -317,19 +350,45 @@ def keep(ctx, g):
         return None
 
 
-def leaderboard(g, games):
-    form, rows = g["form"], []
+def leaderboard(g, games, done=None, total=None):
+    """done: answers per code in this form, to tick the codes that have completed it. 'current' marks the rows of
+    this game (the board at the end), 'player' the rows of this game's players in any game (the board at the start);
+    'best' is each player's best row so far."""
+    form, rows, done = g["form"], [], done or {}
+    codes = [p["id"] for p in g["players"]]
     for x in games or []:
         if x["form"] != form:
             continue
         for p in x["players"]:
             if len(p["points"]) >= MIN_ROUNDS[form] and p.get("id"):
                 rows.append({"code": p["id"].upper(), "mean": p["mean"], "rounds": len(p["points"]),
-                             "date": x["updated_utc"][:10], "current": x["id"] == g["id"]})
+                             "date": x["updated_utc"][:10], "current": x["id"] == g["id"], "player": p["id"] in codes,
+                             "complete": bool(total) and done.get(p["id"], 0) >= total})
     rows.sort(key=lambda r: (-r["mean"], -r["rounds"], r["date"]))
     for k, r in enumerate(rows, 1):
         r["rank"] = k
-    return {"top": rows[:10], "mine": [r for r in rows if r["current"]], "of": len(rows), "min_rounds": MIN_ROUNDS[form]}
+    best = [r for r in (next((r for r in rows if r["code"] == c.upper()), None) for c in codes) if r]
+    return {"top": rows[:10], "mine": [r for r in rows if r["current"]], "best": best, "of": len(rows),
+            "min_rounds": MIN_ROUNDS[form]}
+
+
+def board(ctx, g, games):
+    """The leaderboard of this game's form, with the ✓ of the codes that have completed it."""
+    c = crowd(ctx)                                          # counts up to five minutes old: this game's players live
+    done = dict(c.get("progress", {}).get(FORM_KEY[g["form"]], {}))
+    total = len(items(ctx, g["form"]))
+    for p in g["players"]:
+        done[p["id"]] = max(done.get(p["id"], 0), progress(ctx, g["form"], p["id"])[0])
+    return leaderboard(g, games, done, total)
+
+
+def board_start(ctx, g):
+    """The leaderboard shown before the first round: games.json read now, not from the five-minute cache, so that a
+    game that has just ended (here or on another computer) is on it. None if the store cannot be read."""
+    try:
+        return board(ctx, g, ctx.store().read_json("competitive/games.json").get("games", []))
+    except Exception:
+        return None
 
 
 # ----------------------------------------------------------------------------------------------------------- events
@@ -358,8 +417,11 @@ def on_event(ctx):
     item, utc = g["current"], ctx.now()
     try:
         for p, a, t in zip(g["players"], answers, ms):
-            ctx.store().save(FORM_KEY[g["form"]], p["id"], item, record(g["form"], item, a, t, utc))
-            ctx.done_set(FORM_KEY[g["form"]], p["id"]).add(item)
+            done = ctx.done_set(FORM_KEY[g["form"]], p["id"])
+            if item not in done:                            # answered before: for points only, the first answer stays
+                ctx.store().save(FORM_KEY[g["form"]], p["id"], item, record(g["form"], item, a, t, utc))
+                done.add(item)
+                p.setdefault("stored", []).append(item)
     except Exception as e:
         g["error"] = type(e).__name__                       # the browser sends the round again
         return
@@ -381,7 +443,7 @@ def on_event(ctx):
 def finish(ctx, g, status):
     g["status"], g["current"], g["updated_utc"] = status, None, ctx.now()
     games = keep(ctx, g) if g["items"] else None
-    g["leaderboard"] = leaderboard(g, games)
+    g["leaderboard"] = board(ctx, g, games)
     g["summary"] = crowd(ctx)["summary"][FORM_KEY[g["form"]]]
 
 
@@ -410,6 +472,13 @@ def setup_page(ctx):
                 code = ctx.norm_id(typed)
                 if typed and not ctx.valid_id(code):
                     st.caption(T["bad_code"])
+                elif ctx.valid_id(code):
+                    try:
+                        d, n_items = progress(ctx, form, code)
+                        st.caption(T["complete"] if d >= n_items else
+                                   T["progress"].format(d=d, n=n_items, u=T["units"][form]))
+                    except Exception:                       # the store is unreachable: the game says so later
+                        pass
                 if not ctx.valid_id(code):
                     problem = T["need_codes"]
             players.append(code)
@@ -420,6 +489,7 @@ def setup_page(ctx):
     rounds = st.radio(T["length"], list(ROUNDS[form]), index=1, horizontal=True, key=f"comp_rounds{form}",
                       format_func=lambda r: f"{T[('short', 'normal', 'long')[ROUNDS[form].index(r)]]} "
                                             f"({r} {T['units'][form]})")
+    st.caption(T["full"].format(n=len(items(ctx, form)), u=T["units"][form]))
     st.info(T["consent"])
     if st.button(T["start"], type="primary", disabled=problem is not None, key="comp_start"):
         try:
@@ -428,15 +498,17 @@ def setup_page(ctx):
             st.error(T["no_code"])
             return
         g = {"id": uuid.uuid4().hex[:12], "form": form, "lang": lang, "rounds_planned": rounds, "seq": 0,
-             "players": [{"id": c, "new": players[k] is None, "points": [], "parts": [], "ms": []} for k, c in enumerate(ids)],
+             "players": [{"id": c, "new": players[k] is None, "points": [], "parts": [], "ms": [], "stored": []}
+                         for k, c in enumerate(ids)],
              "items": [], "status": "playing", "start_utc": ctx.now(), "updated_utc": ctx.now(), "error": None,
-             "leaderboard": None, "summary": None,
+             "leaderboard": None, "board_start": None, "summary": None,
              "consent": {"given": "at the start of the game, by the players with an accompanying adult (parent or "
                                   "teacher)", "text": T["consent"], "utc": ctx.now()}}
         begin_round(ctx, g)
         if g["current"] is None:
-            st.error(T["nothing_left"].format(u=T["units"][form]))
+            st.error(T["nothing_left"])
             return
+        g["board_start"] = board_start(ctx, g)
         st.session_state.game = g
         ctx.go("competitive")
         st.rerun()
@@ -453,7 +525,9 @@ def game_page(ctx):
                 unsafe_allow_html=True)                    # no fading while a round is being stored
     GAME(key=f"game_{g['id']}", on_change=partial(on_event, ctx), default=None,
          state={"lang": g["lang"], "form": g["form"], "status": g["status"], "error": g["error"],
-                "rounds_planned": g["rounds_planned"],
+                "rounds_planned": g["rounds_planned"], "form_total": len(items(ctx, g["form"])),
                 "players": [{"id": p["id"].upper(), "new": p["new"], "total": round(sum(p["points"]), 1),
-                             "points": p["points"]} for p in g["players"]],
-                "round": payload(ctx, g), "leaderboard": g["leaderboard"], "summary": g["summary"]})
+                             "points": p["points"], "done": progress(ctx, g["form"], p["id"])[0]}
+                            for p in g["players"]],
+                "round": payload(ctx, g), "board_start": g.get("board_start"), "leaderboard": g["leaderboard"],
+                "summary": g["summary"]})

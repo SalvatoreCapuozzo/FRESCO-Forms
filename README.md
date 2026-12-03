@@ -14,7 +14,7 @@ can stop at any time and continue later, on any device.
   The questions and the possible answers are those of the forms, and the answers are saved in the same way. Players
   never see the others' answers. Every answer scores against those of earlier participants with a rule under which an
   honest answer is the best strategy (a bounded peer truth serum: an answer scores more when it is more common for that
-  photograph than it is in general), and a leaderboard closes each game.
+  photograph than it is in general), and a leaderboard opens and closes each game.
 
 Images are identified by opaque ids only. Answers are stored elsewhere; this repository holds none.
 
