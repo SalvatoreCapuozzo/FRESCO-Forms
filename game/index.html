@@ -72,7 +72,11 @@ table.lb{border-collapse:collapse;width:100%;max-width:640px}
 table.lb td,table.lb th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
 table.lb tr.me{background:#3c3d40;font-weight:800}
 .irow{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-start}
-.irow .board{flex:1;min-width:330px;max-width:560px} .irow .board h2{margin-top:6px}
+.irow .board{flex:1;min-width:330px;max-width:980px} .irow .board h2{margin-top:6px}
+.boards{display:flex;flex-wrap:wrap;gap:4px 28px} .boards>div{flex:1;min-width:300px;max-width:560px}
+.clk{cursor:pointer} .tile.clk:hover,.card.clk:hover{border-color:var(--accent)}
+.opt{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:8px;border:2px solid var(--line);margin-right:6px}
+.opt.clk:hover{border-color:var(--accent)} .go.clk:hover{filter:brightness(1.1)}
 .kb{display:inline-flex;flex-direction:column;gap:4px;padding:10px;background:#18191b;border-radius:12px;border:1px solid var(--line)}
 .kb .r{display:flex;gap:4px}
 .kb .k{height:46px;border-radius:7px;background:#2b2c2f;border:2px solid #3a3b3e;color:#777;display:flex;flex-direction:column;
@@ -159,7 +163,13 @@ const T = {
     win: "Vince il {name}!", draw: "Pareggio!", soloEnd: "Partita finita!", stopped: "Partita terminata",
     mean: "media per round", rounds: "round", total: "totale",
     board: "Classifica delle migliori partite", boardNote: "Media dei punti per round, partite di almeno {k} round.",
-    rankOf: "{name}: {r}º su {n}", none: "Nessuna partita in classifica per ora.",
+    rankOf: "{name}: {r}º su {n} in generale", rankToday: "{name}: {r}º su {n} oggi",
+    none: "Nessuna partita in classifica per ora.", noneToday: "Ancora nessuna partita in classifica oggi.",
+    overall: "Classifica generale", today: "Classifica di oggi", colsToday: ["#", "Codice", "Media", "Round", "Ora"],
+    recordToday: "Record di oggi: {m} punti a round ({name})", freeToday: "Il primo posto di oggi è ancora libero!",
+    mouse: "Giocando da soli potete anche rispondere con il mouse, cliccando sulle risposte.",
+    celebTitle: "Nuovo primo posto!", celebAll: "{code}: 1º nella classifica generale",
+    celebToday: "{code}: 1º nella classifica di oggi", celebBoth: "{code}: 1º nella classifica generale e in quella di oggi",
     record: "Record da battere: {m} punti a round ({name})", bestSoFar: "Il vostro miglior piazzamento finora:",
     boardFirst: "Ancora nessuna partita in classifica: la prima può essere la vostra (almeno {k} round).",
     menu: "Invio: torna al menu", cols: ["#", "Codice", "Media", "Round", "Data"], short: "Troppo pochi round per la classifica.",
@@ -205,7 +215,13 @@ const T = {
     win: "{name} wins!", draw: "It's a draw!", soloEnd: "Game over!", stopped: "Game ended",
     mean: "mean per round", rounds: "rounds", total: "total",
     board: "Leaderboard of the best games", boardNote: "Mean points per round, games of at least {k} rounds.",
-    rankOf: "{name}: #{r} of {n}", none: "No game on the leaderboard yet.",
+    rankOf: "{name}: #{r} of {n} overall", rankToday: "{name}: #{r} of {n} today",
+    none: "No game on the leaderboard yet.", noneToday: "No game on today's leaderboard yet.",
+    overall: "Overall leaderboard", today: "Today's leaderboard", colsToday: ["#", "Code", "Mean", "Rounds", "Time"],
+    recordToday: "Today's record: {m} points per round ({name})", freeToday: "Today's first place is still free!",
+    mouse: "Playing alone, you can also answer with the mouse by clicking the answers.",
+    celebTitle: "New first place!", celebAll: "{code}: #1 on the overall leaderboard",
+    celebToday: "{code}: #1 on today's leaderboard", celebBoth: "{code}: #1 overall and today",
     record: "Record to beat: {m} points per round ({name})", bestSoFar: "Your best placing so far:",
     boardFirst: "No game on the leaderboard yet: the first can be yours (at least {k} rounds).",
     menu: "Enter: back to the menu", cols: ["#", "Code", "Mean", "Rounds", "Date"], short: "Too few rounds for the leaderboard.",
@@ -218,6 +234,12 @@ const T = {
   }
 };
 const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+// the title, with the letters of its last word ("Colors") in red, green, blue, cyan, magenta and yellow
+const RGBCMY = ["#ff4b4b", "#3ddc6a", "#4d8dff", "#22d3ee", "#f052f5", "#ffd60a"];
+function titleHtml(s) {
+  const k = s.lastIndexOf(" ");
+  return esc(s.slice(0, k + 1)) + [...s.slice(k + 1)].map((ch, i) => `<span style="color:${RGBCMY[i % 6]}">${esc(ch)}</span>`).join("");
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
 // ------------------------------------------------------------------------- keys: the physical key (event.code)
@@ -253,7 +275,8 @@ const caps2 = (p, match) => {
 
 // ------------------------------------------------------------------------- state
 const S = {a: null, phase: "intro", r: null, ans: [], ms: [], outline: true, totals: [0, 0], local: null, sent: null, played: 0,
-  escAt: 0, timer: null, H: 720, steps: [], k: 0, stepT0: 0, stepMs: [], warn: [0, 0], revealAt: 0, barDone: false, autoT: null};
+  escAt: 0, timer: null, H: 720, steps: [], k: 0, stepT0: 0, stepMs: [], warn: [0, 0], revealAt: 0, barDone: false, autoT: null,
+  celebrated: false};
 const AUTO_MS = 1000;                                     // the bar after a round, then the next round by itself
 const t = () => T[S.a.lang] || T.it;
 const players = () => S.a.players;
@@ -262,6 +285,11 @@ const pcls = i => solo() ? "p0" : "p" + i;
 const mark = i => (i === 0 ? "◆" : "●");
 const pname = i => fmt(t().player, {k: i + 1});
 const who = i => `<span class="${pcls(i)}c">${mark(i)}</span> ${pname(i)} <span class="code muted">${esc(players()[i].id)}</span>`;
+// alone, a player may also click: the element carries the action its key would send (two players: keys only, fair to both)
+const act = a => solo() ? ` data-act="${esc(JSON.stringify(a))}"` : "";
+const clk = () => solo() ? " clk" : "";
+const opt = (i, match, a, label) => solo() ? `<span class="opt clk"${act(a)}>${caps2(i, match)} ${label}</span>`
+  : `${caps2(i, match)} ${label} &nbsp;`;
 
 // progress towards the whole form (each game continues where each code stopped)
 function progText(i) {
@@ -458,6 +486,15 @@ function onKey(e) {
   if (S.phase === "play") input(r[0], r[1]);
 }
 window.addEventListener("keydown", onKey, true);
+document.getElementById("app").addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el || !S.a) return;
+  const a = JSON.parse(el.dataset.act);
+  if (a[0] === "menu") { next(); return; }
+  if (a[0] === "stop") { stop(); return; }
+  if (a[0] === "outline") { S.outline = !S.outline; render(); return; }
+  if (S.phase === "play" && solo()) input(0, a);
+});
 // keys pressed while the page around the game has the focus reach the game too (same origin)
 try {
   const pd = window.parent.document;
@@ -479,13 +516,14 @@ function header() {
   const chips = a.players.map((p, i) => `<span class="chip ${pcls(i)}"><span class="badge ${pcls(i)}c">${mark(i)}</span>` +
     `${pname(i)} <span class="pts">${S.totals[i].toFixed(0)}</span>${lead === i ? ' <span class="crown">♛</span>' : ""}</span>`).join("");
   const no = Math.min(a.rounds_planned, S.phase === "play" ? S.played + 1 : Math.max(S.played, 1));
-  return `<div class="top"><div><div class="title">${esc(L.title)} · ${esc(L.form[a.form])}</div>` +
+  return `<div class="top"><div><div class="title">${titleHtml(L.title)} · ${esc(L.form[a.form])}</div>` +
     `<div class="muted">${fmt(L.round, {i: no, n: a.rounds_planned})}</div></div><div class="scores">${chips}</div></div>`;
 }
 
 function footer() {
   const L = t();
-  return `<div class="hint">${L.outline} · ${S.escAt ? `<b class="err">${L.escAgain}</b>` : L.esc}</div>`;
+  return `<div class="hint"><span class="${clk()}"${act(["outline"])}>${L.outline}</span> · ` +
+    `<span class="${clk()}"${act(["stop"])}>${S.escAt ? `<b class="err">${L.escAgain}</b>` : L.esc}</span></div>`;
 }
 
 function playerPanels(content, cls) {
@@ -512,13 +550,15 @@ function play1() {
   if (st.kind === "colour") {
     const tiles = COLOURS.map(c => {
       const sel = n === 1 && S.ans[0].colour === c ? " sel0" : "";
-      return `<div class="tile${sel}">${sw(c)}<span class="nm">${esc(L.colour[c])}</span>${caps(x => x[0] === "colour" && x[1] === c)}</div>`;
+      return `<div class="tile${sel}${clk()}"${act(["colour", c])}>${sw(c)}<span class="nm">${esc(L.colour[c])}</span>` +
+        `${caps(x => x[0] === "colour" && x[1] === c)}</div>`;
     }).join("");
     q = `<div class="q">${esc(L.q1)}</div><div class="qh">${esc(L.q1h)}</div><div class="tiles">${tiles}</div>`;
   } else {
     const real = [[1, L.yesReal], [0, L.noReal]].map(([v, txt]) => {
       const sel = n === 1 && S.ans[0].real === v ? " sel0" : "";
-      return `<div class="tile${sel}"><span class="nm">${esc(txt)}</span>${caps(x => x[0] === "real" && x[1] === v)}</div>`;
+      return `<div class="tile${sel}${clk()}"${act(["real", v])}><span class="nm">${esc(txt)}</span>` +
+        `${caps(x => x[0] === "real" && x[1] === v)}</div>`;
     }).join("");
     q = `<div class="q">${esc(L.q2)}</div><div class="tiles">${real}</div>`;
   }
@@ -553,10 +593,10 @@ function play2() {
         const has = Lt in a[q], now = !has && (k === 0 || Lt in a.colour_ok);
         const val = has ? (n === 1 ? (a[q][Lt] ? `<span class="ok">✓ ${L.yes}</span>` : `<span class="err">✗ ${L.no}</span>`)
                                    : `<span class="ok">✓</span>`)
-          : now ? `${caps2(i, x => x[0] === "yes")} ${L.yes} &nbsp;${caps2(i, x => x[0] === "no")} ${L.no}` : `<span class="wait">…</span>`;
+          : now ? opt(i, x => x[0] === "yes", ["yes"], L.yes) + opt(i, x => x[0] === "no", ["no"], L.no) : `<span class="wait">…</span>`;
         return `<div class="qa${now ? " cur" : ""}">${k + 1}. ${esc(txt)} ${val}</div>`;
       };
-      const undo = Lt in a.colour_ok ? `<div class="small muted">${caps2(i, x => x[0] === "undo")} ${L.undo}</div>` : "";
+      const undo = Lt in a.colour_ok ? `<div class="small muted">${opt(i, x => x[0] === "undo", ["undo"], L.undo)}</div>` : "";
       return line("colour_ok", L.co, 0) + line("real_ok", L.ro, 1) + undo + replayNote(i);
     });
     const one = `<div class="card one"><div class="lab">${L.image} ${Lt} <span class="muted small">` +
@@ -571,12 +611,12 @@ function play2() {
       if (k >= 0) { badge = ` <span class="ok">${fmt(L.placed, {k: k + 1})}</span>`; cls = k < st.k - 1 ? " used" : " sel"; }
     }
     const keys = players().map((_, i) => caps2(i, x => x[0] === "pick" && x[1] === Lt)).join(" ");
-    return `<div class="card${cls}"><div class="lab">${Lt} ${keys}${badge}</div>${img(S.r.images[Lt])}</div>`;
+    return `<div class="card${cls}${clk()}"${act(["pick", Lt])}><div class="lab">${Lt} ${keys}${badge}</div>${img(S.r.images[Lt])}</div>`;
   }).join("");
   const panels = playerPanels(i => {
     const done = stepDone(S.ans[i], st);
     const warn = performance.now() - S.warn[i] < 1500 ? `<div class="small err">${L.already}</div>` : "";
-    const undo = done ? ` <span class="small muted">${caps2(i, x => x[0] === "undo")} ${L.undo}</span>` : "";
+    const undo = done ? ` <span class="small muted">${opt(i, x => x[0] === "undo", ["undo"], L.undo)}</span>` : "";
     return (done ? `<span class="ok">${L.answered}</span>` : `<span class="wait">${L.waiting}</span>`) + undo + warn + replayNote(i);
   });
   return `<div class="main2"><div>${head}<div class="q big">${esc(L.pick[st.q][st.k - 1])}</div>` +
@@ -678,24 +718,32 @@ function codes() {
   return players().map((p, i) => `<div class="big">${who(i)}${p.new ? ` — <b>${L.newCode}</b>` : ""}</div>`).join("");
 }
 
-function boardTable(lb, mark) {
-  const L = t();
+// one leaderboard: overall (with the date) or of the day (with the time)
+function boardTable(lb, mark, daily) {
+  const L = t(), cols = daily ? L.colsToday : L.cols;
   const rows = lb.top.map(r => `<tr class="${r[mark] ? "me" : ""}"><td>${r.rank}</td><td class="code">${esc(r.code)}` +
     `${r.complete ? ' <span class="ok">✓</span>' : ""}</td><td>${r.mean.toFixed(1)}</td>` +
-    `<td>${r.rounds}</td><td>${esc(r.date)}</td></tr>`).join("");
-  return `<h2>${L.board}</h2><div class="muted small">${fmt(L.boardNote, {k: lb.min_rounds})}</div>` +
-    (rows ? `<table class="lb"><tr>${L.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table>` +
-      `<div class="muted small">${L.boardCheck}</div>` : `<div>${L.none}</div>`);
+    `<td>${r.rounds}</td><td>${esc(daily ? r.time : r.date)}</td></tr>`).join("");
+  return `<h3>${daily ? L.today : L.overall}</h3>` +
+    (rows ? `<table class="lb"><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table>`
+      : `<div class="muted">${daily ? L.noneToday : L.none}</div>`);
+}
+
+function boards(b, mark) {
+  const L = t();
+  return `<h2>${L.board}</h2><div class="muted small">${fmt(L.boardNote, {k: b.all.min_rounds})} ${L.boardCheck}</div>` +
+    `<div class="boards"><div>${boardTable(b.all, mark, false)}</div><div>${boardTable(b.today, mark, true)}</div></div>`;
 }
 
 function startBoard() {
-  const L = t(), lb = S.a.board_start;
-  if (!lb) return `<div class="muted">${L.noStats}</div>`;
-  if (!lb.top.length) return `<h2>${L.board}</h2><div>${fmt(L.boardFirst, {k: lb.min_rounds})}</div>`;
-  const top = lb.top[0];
-  const best = lb.best.map(r => fmt(L.rankOf, {name: esc(r.code), r: r.rank, n: lb.of})).join(" · ");
-  return boardTable(lb, "player") +
+  const L = t(), b = S.a.board_start;
+  if (!b) return `<div class="muted">${L.noStats}</div>`;
+  if (!b.all.top.length) return `<h2>${L.board}</h2><div>${fmt(L.boardFirst, {k: b.all.min_rounds})}</div>`;
+  const top = b.all.top[0], day = b.today.top[0];
+  const best = b.all.best.map(r => fmt(L.rankOf, {name: esc(r.code), r: r.rank, n: b.all.of})).join(" · ");
+  return boards(b, "player") +
     `<div class="big" style="margin-top:8px">${fmt(L.record, {m: top.mean.toFixed(1), name: esc(top.code)})}</div>` +
+    `<div class="big">${day ? fmt(L.recordToday, {m: day.mean.toFixed(1), name: esc(day.code)}) : L.freeToday}</div>` +
     (best ? `<div style="margin-top:4px">${L.bestSoFar} <b>${best}</b></div>` : "");
 }
 
@@ -703,9 +751,9 @@ function intro() {
   const L = t(), a = S.a;
   const fresh = players().some(p => p.new) ? `<div class="note">${codes()}</div>` : `<div>${codes()}</div>`;
   const prog = playerPanels(i => `${progText(i)}${progBar(i)}`);
-  return `<h1>${esc(L.title)}</h1><div class="big">${esc(L.form[a.form])} · ${a.rounds_planned} ${esc(L.rounds)}</div>` +
+  return `<h1>${titleHtml(L.title)}</h1><div class="big">${esc(L.form[a.form])} · ${a.rounds_planned} ${esc(L.rounds)}</div>` +
     `${fresh}${prog}<p class="muted" style="max-width:62em">${esc(fmt(L.fullNote, {n: a.form_total, u: L.units[a.form]}))}</p>` +
-    `<p style="max-width:62em">${esc(L.how)}</p>` +
+    `<p style="max-width:62em">${esc(L.how)}</p>` + (solo() ? `<p style="max-width:62em"><b>🖱 ${esc(L.mouse)}</b></p>` : "") +
     `<div class="irow"><div><h3>${esc(L.keys)}</h3>${keyboard(false)}</div><div class="board">${startBoard()}</div></div>` +
     `<div style="margin-top:10px"><button class="btn" id="startbtn">${esc(L.start)}</button> <span class="muted small">${esc(L.click)}</span></div>`;
 }
@@ -723,14 +771,16 @@ function final() {
       `<div style="margin-top:6px">${progText(i)}${progBar(i)}` +
       `${p.done < a.form_total ? `<div class="small muted">${esc(fmt(L.left, {k: a.form_total - p.done}))}</div>` : ""}</div>`;
   });
-  const lb = a.leaderboard;
+  const b = a.leaderboard;
   let board = `<div class="muted">${L.saving}</div>`;
-  if (lb) {
-    const mine = lb.mine.map(r => fmt(L.rankOf, {name: esc(r.code), r: r.rank, n: lb.of})).join(" · ");
-    board = boardTable(lb, "current") +
-      `<div class="big" style="margin-top:8px">${mine || (pts[0].length ? L.short : "")}</div>`;
+  if (b) {
+    const mine = b.all.mine.map(r => fmt(L.rankOf, {name: esc(r.code), r: r.rank, n: b.all.of}))
+      .concat(b.today.mine.map(r => fmt(L.rankToday, {name: esc(r.code), r: r.rank, n: b.today.of}))).join(" · ");
+    const short = pts[0].length && pts[0].length < b.all.min_rounds ? L.short : "";
+    board = `<div class="big" style="margin-top:8px">${mine || short}</div>` + boards(b, "current");
   } else if (a.status !== "playing") board = `<div class="muted">${L.noStats}</div>`;
-  return `<h1><span class="trophy">🏆</span> ${banner}</h1>${cards}<div class="go">${L.menu}</div>${board}${summary()}`;
+  return `<h1><span class="trophy">🏆</span> ${banner}</h1>${cards}<div class="go clk" data-act='["menu"]'>${L.menu}</div>` +
+    `${board}${summary()}`;
 }
 
 function render() {
@@ -745,6 +795,85 @@ function render() {
   const b = document.getElementById("startbtn");
   if (b) b.onclick = () => { app.focus(); next(); };
   fitHeight();
+  const lb = S.a.leaderboard;
+  if (S.phase === "final" && lb && lb.celebrate && lb.celebrate.length && !S.celebrated) {
+    S.celebrated = true;
+    setTimeout(() => celebrate(lb.celebrate), 250);
+  }
+}
+
+// ------------------------------------------------------------------------- a new first place: balloons and confetti
+// Drawn over the whole page (the page around the game, same origin), or over the game alone if it cannot be reached.
+function celebrate(list) {
+  const L = t(), by = {};
+  list.forEach(x => { (by[x.code] = by[x.code] || []).push(x.board); });
+  const lines = Object.entries(by).map(([code, bs]) =>
+    fmt(bs.length > 1 ? L.celebBoth : bs[0] === "all" ? L.celebAll : L.celebToday, {code: esc(code)}));
+  let doc = document, win = window;
+  try { if (window.parent !== window && window.parent.document.body) { doc = window.parent.document; win = window.parent; } } catch (e) {}
+  const pop = doc.createElement("div");
+  pop.dataset.celebration = "popup";
+  pop.innerHTML = `<div style="font-size:3.2rem;line-height:1">🏆🎉</div>` +
+    `<div style="font:800 1.8rem system-ui,sans-serif;margin:.35rem 0 .2rem">${titleHtml(L.celebTitle)}</div>` +
+    lines.map(l => `<div style="font:600 1.15rem system-ui,sans-serif;margin-top:.25rem">${l}</div>`).join("");
+  Object.assign(pop.style, {position: "fixed", left: "50%", top: "20%", transform: "translate(-50%,0) scale(.6)", opacity: "0",
+    transition: "transform .4s cubic-bezier(.2,1.5,.4,1),opacity .4s", zIndex: "1000001", background: "#292a2d",
+    color: "#e8eaed", border: "3px solid #fdd663", borderRadius: "18px", padding: "22px 36px", textAlign: "center",
+    boxShadow: "0 14px 44px rgba(0,0,0,.65)", cursor: "pointer", maxWidth: "90vw"});
+  doc.body.appendChild(pop);
+  win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+    pop.style.opacity = "1"; pop.style.transform = "translate(-50%,0) scale(1)"; }));
+  const close = () => { pop.style.opacity = "0"; setTimeout(() => pop.remove(), 450); };
+  pop.addEventListener("click", close);
+  setTimeout(close, 7000);
+
+  const cv = doc.createElement("canvas");
+  cv.dataset.celebration = "canvas";
+  Object.assign(cv.style, {position: "fixed", left: "0", top: "0", width: "100vw", height: "100vh", pointerEvents: "none",
+    zIndex: "1000000"});
+  doc.body.appendChild(cv);
+  const dpr = win.devicePixelRatio || 1, W = win.innerWidth, H = win.innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  const COL = RGBCMY.concat(["#fdd663", "#ffffff"]), rnd = (a, b) => a + Math.random() * (b - a), conf = [];
+  const shoot = (x, y, dir, n) => {
+    for (let i = 0; i < n; i++) {
+      const ang = -Math.PI / 2 + dir * 0.45 + rnd(-0.5, 0.5), sp = rnd(10, 21);
+      conf.push({x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, w: rnd(6, 11), h: rnd(10, 17), rot: rnd(0, 6.28),
+        vr: rnd(-0.3, 0.3), tilt: rnd(0, 6.28), c: COL[i % COL.length]});
+    }
+  };
+  shoot(W * 0.08, H, 1, 120); shoot(W * 0.92, H, -1, 120);
+  setTimeout(() => shoot(W * 0.5, H, 0, 140), 700);
+  const balloons = Array.from({length: 16}, (_, i) => ({x: rnd(0.05, 0.95) * W, y: H + rnd(40, H * 0.55), r: rnd(24, 38),
+    vy: rnd(1.8, 3.2), ph: rnd(0, 6.28), c: RGBCMY[i % 6]}));
+  const t0 = performance.now(), DUR = 7000;
+  function frame(now) {
+    const el = now - t0;
+    g.clearRect(0, 0, W, H);
+    g.globalAlpha = Math.max(0, Math.min(1, (DUR - el) / 900));
+    for (const b of balloons) {
+      b.y -= b.vy;
+      const x = b.x + Math.sin(el / 650 + b.ph) * 18;
+      g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1.3;
+      g.beginPath(); g.moveTo(x, b.y + b.r + 4);
+      g.quadraticCurveTo(x + 9 * Math.sin(el / 300 + b.ph), b.y + b.r * 1.9, x, b.y + b.r * 2.8); g.stroke();
+      g.fillStyle = b.c;
+      g.beginPath(); g.ellipse(x, b.y, b.r * 0.85, b.r, 0, 0, 2 * Math.PI); g.fill();
+      g.beginPath(); g.moveTo(x - 5, b.y + b.r + 6); g.lineTo(x + 5, b.y + b.r + 6); g.lineTo(x, b.y + b.r - 2); g.closePath(); g.fill();
+      g.fillStyle = "rgba(255,255,255,.38)";
+      g.beginPath(); g.ellipse(x - b.r * 0.3, b.y - b.r * 0.38, b.r * 0.17, b.r * 0.3, -0.5, 0, 2 * Math.PI); g.fill();
+    }
+    for (const c of conf) {
+      c.vy = Math.min(c.vy + 0.38, 4.5); c.vx *= 0.985; c.x += c.vx; c.y += c.vy; c.rot += c.vr; c.tilt += 0.12;
+      const k = Math.abs(Math.cos(c.tilt));
+      g.save(); g.translate(c.x, c.y); g.rotate(c.rot); g.fillStyle = c.c;
+      g.fillRect(-c.w / 2, -c.h * k / 2, c.w, c.h * k + 1); g.restore();
+    }
+    if (el < DUR) win.requestAnimationFrame(frame); else cv.remove();
+  }
+  win.requestAnimationFrame(frame);
 }
 </script>
 </body>

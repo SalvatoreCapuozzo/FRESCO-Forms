@@ -30,8 +30,14 @@ The counts come from every answer in the private repository, forms and games ali
 the scores follow new answers without anything to publish. Games are kept in <answers path>/competitive/games.json:
 players (codes only), rounds, points, times, and the consent given at the start.
 
-Once a game has started, everything is done with the keyboard: after each round a one-second bar, then the next round
-by itself; Esc twice ends the game, Enter on the last screen goes back to the menu. One player uses the left keys.
+Once a game has started, it is played with the keyboard: after each round a one-second bar, then the next round by
+itself; Esc twice ends the game, Enter on the last screen goes back to the menu. One player uses the left keys, or
+clicks the answers with the mouse.
+
+Leaderboards: the best games of each form, overall and of the day (the Italian day). Codes hidden in the admin part of
+the leaderboard window (password ADMIN_PASSWORD) are left out of every leaderboard, and the places close up; they can
+be shown again. <answers path>/competitive/hidden.json keeps the list and a log; the answers and the games stay as they
+are. A game that takes the first place of a leaderboard, overall or of the day, ends with balloons and confetti.
 """
 import base64
 import io
@@ -39,6 +45,7 @@ import json
 import re
 import uuid
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
@@ -58,14 +65,19 @@ ROUNDS = {1: (30, 60, 120), 2: (6, 9, 18)}    # short, normal, long: 1/12, 1/6, 
 #                                               of 54 requests
 MIN_ROUNDS = {1: 10, 2: 3}                    # to enter the leaderboard
 FORM_KEY = {1: "form1", 2: "form2"}
+ADMIN_PASSWORD = "fresco"                     # the admin part of the leaderboard window, where codes are hidden
+RGBCMY = ["#ff4b4b", "#3ddc6a", "#4d8dff", "#22d3ee", "#f052f5", "#ffd60a"]   # the letters of "Colors"
+try:                                          # the leaderboard of the day follows the Italian day
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("Europe/Rome")
+except Exception:                             # no time zone database: Italian winter time
+    TZ = timezone(timedelta(hours=1))
 
 TEXT = {
     "it": {
         "title": "Judge the AI with Colors",
-        "subtitle": "Due giochi in modalità competitiva, con le stesse domande dei due moduli dello studio. Giocando "
-                    "raccogliete dati per la ricerca e ci aiutate a capire se l'IA che ha modificato le foto si "
-                    "comporta bene.",
-        "intro": "Da soli o in due sulla stessa tastiera. Si gioca con la tastiera; il mouse serve solo qui.",
+        "subtitle": "Due giochi in modalità competitiva. Giocando raccogliete dati per la ricerca e ci aiutate a "
+                    "capire se l'IA che ha modificato le foto si comporta bene.",
         "language": "Lingua", "form": "Modulo",
         "form1": "1 · Una foto alla volta: di che colore è la superficie? Sembra vera?",
         "form2": "2 · Quattro modifiche della stessa foto a confronto, con la richiesta",
@@ -89,14 +101,21 @@ TEXT = {
         "board_btn": "🏆 Classifica", "board_title": "Classifica delle migliori partite", "form_tab": "Modulo {f}",
         "board_note": "Media dei punti per round, partite di almeno {k} round. ✓ = modulo completato.",
         "board_none": "Nessuna partita in classifica per ora.", "board_na": "La classifica non è disponibile in questo momento.",
-        "cols": ["#", "Codice", "Media", "Round", "Data"],
+        "cols": ["#", "Codice", "Media", "Round", "Data"], "cols_today": ["#", "Codice", "Media", "Round", "Ora"],
+        "overall": "Classifica generale", "today": "Classifica di oggi ({d})",
+        "today_none": "Nessuna partita in classifica oggi.",
+        "admin": "🔒 Admin", "admin_pw": "Password", "admin_bad": "Password errata.",
+        "admin_note": "Un codice nascosto non compare in nessuna classifica, e chi lo seguiva sale di un posto. Le "
+                      "risposte e le partite restano salvate.",
+        "admin_hide": "Codice da nascondere", "admin_place": "modulo {f}: {r}º ({m})", "hide": "Nascondi",
+        "hidden_list": "Codici nascosti", "hidden_none": "Nessun codice nascosto.", "show": "Rendi visibile",
+        "admin_empty": "Nessun codice in classifica.", "logout": "Esci dalla modalità admin",
+        "admin_err": "Non è stato possibile salvare la modifica: riprovate.",
     },
     "en": {
         "title": "Judge the AI with Colors",
-        "subtitle": "Two games in competitive mode, with the same questions as the study's two forms. By playing you "
-                    "collect data for research and help us understand whether the AI that edited the photographs "
-                    "behaves well.",
-        "intro": "Alone or two players on the same keyboard. You play with the keyboard; the mouse is needed only here.",
+        "subtitle": "Two games in competitive mode. By playing you collect data for research and help us understand "
+                    "whether the AI that edited the photographs behaves well.",
         "language": "Language", "form": "Form",
         "form1": "1 · One photograph at a time: what colour is the surface? Does it look real?",
         "form2": "2 · Four edits of the same photograph side by side, with the request",
@@ -119,7 +138,16 @@ TEXT = {
         "board_btn": "🏆 Leaderboard", "board_title": "Leaderboard of the best games", "form_tab": "Form {f}",
         "board_note": "Mean points per round, games of at least {k} rounds. ✓ = form complete.",
         "board_none": "No game on the leaderboard yet.", "board_na": "The leaderboard is not available right now.",
-        "cols": ["#", "Code", "Mean", "Rounds", "Date"],
+        "cols": ["#", "Code", "Mean", "Rounds", "Date"], "cols_today": ["#", "Code", "Mean", "Rounds", "Time"],
+        "overall": "Overall leaderboard", "today": "Today's leaderboard ({d})",
+        "today_none": "No game on the leaderboard today.",
+        "admin": "🔒 Admin", "admin_pw": "Password", "admin_bad": "Wrong password.",
+        "admin_note": "A hidden code is on no leaderboard, and whoever came after it moves up one place. The answers "
+                      "and the games stay saved.",
+        "admin_hide": "Code to hide", "admin_place": "form {f}: #{r} ({m})", "hide": "Hide",
+        "hidden_list": "Hidden codes", "hidden_none": "No hidden code.", "show": "Show again",
+        "admin_empty": "No code on the leaderboards.", "logout": "Leave admin mode",
+        "admin_err": "The change could not be saved: try again.",
     },
 }
 
@@ -378,36 +406,70 @@ def keep(ctx, g):
         return None
 
 
-def leaderboard(g, games, done=None, total=None):
-    """done: answers per code in this form, to tick the codes that have completed it. 'current' marks the rows of
-    this game (the board at the end), 'player' the rows of this game's players in any game (the board at the start);
-    'best' is each player's best row so far."""
+def local_time(utc):
+    """A game's time in Italy."""
+    return datetime.fromisoformat(utc).astimezone(TZ)
+
+
+def today():
+    return datetime.now(TZ).date().isoformat()
+
+
+def ranked(g, games, done=None, total=None, hidden=(), day=None):
+    """Every leaderboard row of this game's form, best first: one per player per game of at least MIN_ROUNDS rounds;
+    the codes in hidden left out, so that the places close up; with day, only the games of that Italian day.
+    done: answers per code in this form, to tick the codes that have completed it. 'current' marks the rows of this
+    game (the board at the end), 'player' the rows of this game's players in any game (the board at the start)."""
     form, rows, done = g["form"], [], done or {}
     codes = [p["id"] for p in g["players"]]
     for x in games or []:
         if x["form"] != form:
             continue
+        when = local_time(x["updated_utc"])
+        if day and when.date().isoformat() != day:
+            continue
         for p in x["players"]:
-            if len(p["points"]) >= MIN_ROUNDS[form] and p.get("id"):
+            if len(p["points"]) >= MIN_ROUNDS[form] and p.get("id") and p["id"].lower() not in hidden:
                 rows.append({"code": p["id"].upper(), "mean": p["mean"], "rounds": len(p["points"]),
-                             "date": x["updated_utc"][:10], "current": x["id"] == g["id"], "player": p["id"] in codes,
+                             "date": when.date().isoformat(), "time": when.strftime("%H:%M"),
+                             "current": x["id"] == g["id"], "player": p["id"] in codes,
                              "complete": bool(total) and done.get(p["id"], 0) >= total})
-    rows.sort(key=lambda r: (-r["mean"], -r["rounds"], r["date"]))
+    rows.sort(key=lambda r: (-r["mean"], -r["rounds"], r["date"], r["time"]))
     for k, r in enumerate(rows, 1):
         r["rank"] = k
-    best = [r for r in (next((r for r in rows if r["code"] == c.upper()), None) for c in codes) if r]
+    return rows
+
+
+def leaderboard(g, games, done=None, total=None, hidden=(), day=None):
+    """The top ten, this game's rows ('mine'), each player's best row so far ('best'), and how many rows there are."""
+    rows = ranked(g, games, done, total, hidden, day)
+    best = [r for r in (next((r for r in rows if r["code"] == p["id"].upper()), None) for p in g["players"]) if r]
     return {"top": rows[:10], "mine": [r for r in rows if r["current"]], "best": best, "of": len(rows),
-            "min_rounds": MIN_ROUNDS[form]}
+            "min_rounds": MIN_ROUNDS[g["form"]]}
 
 
-def board(ctx, g, games):
-    """The leaderboard of this game's form, with the ✓ of the codes that have completed it."""
+def hidden_codes(ctx):
+    """The codes left out of every leaderboard (competitive/hidden.json); none if the file cannot be read."""
+    try:
+        return {c.lower() for c in ctx.store().read_json("competitive/hidden.json").get("hidden", [])}
+    except Exception:
+        return set()
+
+
+def board(ctx, g, games, hidden=None):
+    """The leaderboards of this game's form, overall and of the day, with the ✓ of the codes that have completed it.
+    'celebrate' lists the leaderboards whose first place is now a row of this game."""
     c = crowd(ctx)                                          # counts up to five minutes old: this game's players live
     done = dict(c.get("progress", {}).get(FORM_KEY[g["form"]], {}))
     total = len(items(ctx, g["form"]))
     for p in g["players"]:
         done[p["id"]] = max(done.get(p["id"], 0), progress(ctx, g["form"], p["id"])[0])
-    return leaderboard(g, games, done, total)
+    hidden, day = hidden_codes(ctx) if hidden is None else hidden, today()
+    out = {"all": leaderboard(g, games, done, total, hidden), "today": leaderboard(g, games, done, total, hidden, day),
+           "day": day}
+    out["celebrate"] = [{"code": out[k]["top"][0]["code"], "board": k} for k in ("all", "today")
+                        if out[k]["top"] and out[k]["top"][0]["current"]]
+    return out
 
 
 def board_start(ctx, g):
@@ -476,31 +538,107 @@ def finish(ctx, g, status):
 
 
 # ------------------------------------------------------------------------------------------------------------ pages
-def board_markdown(ctx, form, T):
-    lb = board_start(ctx, {"id": None, "form": form, "players": []})
-    if lb is None:
-        return T["board_na"]
-    note = T["board_note"].format(k=lb["min_rounds"])
+def title_html(title):
+    """The title with the letters of its last word ("Colors") in red, green, blue, cyan, magenta and yellow."""
+    head, _, word = title.rpartition(" ")
+    return f"{head} " + "".join(f'<span style="color:{RGBCMY[k % len(RGBCMY)]}">{ch}</span>' for k, ch in enumerate(word))
+
+
+def board_md(lb, T, daily):
     if not lb["top"]:
-        return f"{note}\n\n{T['board_none']}"
-    rows = [f"| {r['rank']} | `{r['code']}`{' ✓' if r['complete'] else ''} | {r['mean']:.1f} | {r['rounds']} | {r['date']} |"
-            for r in lb["top"]]
-    return "\n".join([note, "", "| " + " | ".join(T["cols"]) + " |", "|" + "---|" * len(T["cols"])] + rows)
+        return T["today_none"] if daily else T["board_none"]
+    cols = T["cols_today"] if daily else T["cols"]
+    rows = [f"| {r['rank']} | `{r['code']}`{' ✓' if r['complete'] else ''} | {r['mean']:.1f} | {r['rounds']} | "
+            f"{r['time'] if daily else r['date']} |" for r in lb["top"]]
+    return "\n".join(["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)] + rows)
+
+
+def set_hidden(ctx, T, code, hide):
+    """Hide a code from every leaderboard, or show it again; the change is logged in competitive/hidden.json."""
+    if not ctx.valid_id(code):
+        return
+
+    def change(data):
+        now = set(data.get("hidden", []))
+        now = now | {code} if hide else now - {code}
+        return {"definition": "codes left out of the competitive mode's leaderboards, set in the admin part of the "
+                              "leaderboard window; their answers and games stay as they are",
+                "hidden": sorted(now),
+                "log": data.get("log", []) + [{"code": code, "action": "hide" if hide else "show", "utc": ctx.now()}]}
+    try:
+        ctx.store().update_json("competitive/hidden.json", change)
+        st.session_state.pop("comp_admin_err", None)
+    except Exception:
+        st.session_state.comp_admin_err = T["admin_err"]
+
+
+def admin_login():
+    given = st.session_state.get("comp_admin_pw", "")
+    st.session_state.comp_admin = given == ADMIN_PASSWORD
+    st.session_state.comp_admin_bad = bool(given) and given != ADMIN_PASSWORD
+    st.session_state.comp_admin_pw = ""
+
+
+def admin(ctx, T, games, hidden):
+    """The admin part of the leaderboard window: hide codes from every leaderboard, or show them again."""
+    with st.expander(T["admin"], expanded=bool(st.session_state.get("comp_admin"))):
+        if not st.session_state.get("comp_admin"):
+            st.text_input(T["admin_pw"], type="password", key="comp_admin_pw", on_change=admin_login)
+            if st.session_state.get("comp_admin_bad"):
+                st.error(T["admin_bad"])
+            return
+        st.caption(T["admin_note"])
+        if st.session_state.get("comp_admin_err"):
+            st.error(st.session_state.comp_admin_err)
+        best = {}                                           # each visible code's best place in each form
+        for f in (1, 2):
+            for r in ranked({"id": None, "form": f, "players": []}, games, hidden=hidden):
+                best.setdefault(r["code"].lower(), {}).setdefault(f, r)
+        order = sorted(best, key=lambda c: (min(r["rank"] for r in best[c].values()), c))
+        if order:
+            label = {c: " · ".join([c.upper()] + [T["admin_place"].format(f=f, r=r["rank"], m=f"{r['mean']:.1f}")
+                                                  for f, r in sorted(best[c].items())]) for c in order}
+            pick = st.selectbox(T["admin_hide"], order, format_func=label.get)   # no key: new options, a new widget
+            st.button(T["hide"], key="comp_admin_hide", on_click=set_hidden, args=(ctx, T, pick, True))
+        else:
+            st.caption(T["admin_empty"])
+        st.markdown(f"**{T['hidden_list']}**")
+        if not hidden:
+            st.caption(T["hidden_none"])
+        for c in sorted(hidden):
+            left, right = st.columns([3, 2], vertical_alignment="center")
+            left.markdown(f"`{c.upper()}`")
+            right.button(T["show"], key=f"comp_admin_show_{c}", on_click=set_hidden, args=(ctx, T, c, False))
+        st.button(T["logout"], key="comp_admin_out", on_click=lambda: st.session_state.update(comp_admin=False))
 
 
 _DIALOGS = {}
 
 
 def board_dialog(lang):
-    """The leaderboards of both forms in a window, one per language (a dialog's title is fixed when it is made)."""
+    """The leaderboards of both forms, overall and of the day, in a window, with the admin part at the bottom; one
+    window per language (a dialog's title is fixed when it is made)."""
     if lang not in _DIALOGS:
         T = TEXT[lang]
 
         @st.dialog(T["board_title"], width="large")
         def show(ctx):
+            try:                                            # read now: a game that has just ended is on it
+                games = ctx.store().read_json("competitive/games.json").get("games", [])
+            except Exception:
+                st.markdown(T["board_na"])
+                return
+            hidden = hidden_codes(ctx)
             for f, tab in zip((1, 2), st.tabs([T["form_tab"].format(f=1), T["form_tab"].format(f=2)])):
                 with tab:
-                    st.markdown(board_markdown(ctx, f, T))
+                    b = board(ctx, {"id": None, "form": f, "players": []}, games, hidden)
+                    st.caption(T["board_note"].format(k=MIN_ROUNDS[f]))
+                    left, right = st.columns(2)
+                    with left:
+                        st.markdown(f"**{T['overall']}**\n\n" + board_md(b["all"], T, False))
+                    with right:
+                        st.markdown(f"**{T['today'].format(d=b['day'])}**\n\n" + board_md(b["today"], T, True))
+            admin(ctx, T, games, hidden)
         _DIALOGS[lang] = show
     return _DIALOGS[lang]
 
@@ -525,12 +663,11 @@ def setup_page(ctx):
     with right:                                             # the participant code and the two forms
         st.button(T["standard"], key="comp_standard", on_click=ctx.go, args=("standard",), width="stretch")
     with head:
-        st.title(T["title"])
+        st.markdown("# " + title_html(T["title"]), unsafe_allow_html=True)
     if ctx.store().local:
         st.warning("Test mode: no answer store is configured, so answers are saved on this machine only.")
     st.markdown(f"<div style='font-size:1.25rem;line-height:1.45;margin:-.4rem 0 .6rem'>{T['subtitle']}</div>",
                 unsafe_allow_html=True)
-    st.caption(T["intro"])
     lang = st.radio(T["language"], ["it", "en"], format_func={"it": "Italiano", "en": "English"}.get, horizontal=True,
                     key="comp_lang")
     T = TEXT[lang]
